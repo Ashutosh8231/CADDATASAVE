@@ -4,110 +4,123 @@ import java.util.Date;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "TM_HRMS_BLOOD_GROUP", schema = "DEV_EGOV_DATA")
+@Table(name = "TM_HRMS_BLOOD_GROUP", schema = "DEV_EGOV")
 public class BloodGroupMaster {
-	    @Id
-	    @Column(name = "BG_ID")
-	    private Long id;
 
-	    @Column(name = "BLOOD_GROUP", length = 200)
-	    private String bloodGroupName;
+    @Id
+    @Column(name = "BLD_GROUP_ID", nullable = false)
+    private Long id;
 
-	    @Temporal(TemporalType.DATE)
-	    @Column(name = "START_DATE")
-	    private Date startDate;
+    @Column(name = "BLD_GROUP_CODE", length = 100)
+    private String bloodGroupCode;
 
-	    @Temporal(TemporalType.DATE)
-	    @Column(name = "END_DATE")
-	    private Date endDate;
+    @Column(name = "BLD_GROUP_NAME", length = 100)
+    private String bloodGroupName;
 
-	    @Column(name = "STATEID", length = 50)
-	    private String stateId;
+    @Column(name = "START_DATE")
+    @Temporal(TemporalType.DATE)
+    private Date startDate;
 
-	    @Column(name = "CREATEDBY", length = 100)
-	    private String createdBy;
+    @Column(name = "END_DATE")
+    @Temporal(TemporalType.DATE)
+    private Date endDate;
 
-	    @Column(name = "MODIFIEDBY", length = 100)
-	    private String modifiedBy;
+    @Column(name = "STATEID", length = 50)
+    private String stateId;
 
-	    @Temporal(TemporalType.TIMESTAMP)
-	    @Column(name = "CREATEDON")
-	    private Date createdOn;
+    @Column(name = "CREATEDBY", length = 100)
+    private String createdBy;
 
-	    @Temporal(TemporalType.TIMESTAMP)
-	    @Column(name = "MODIFIEDON")
-	    private Date modifiedOn;
+    @Column(name = "MODIFIEDBY", length = 100)
+    private String modifiedBy;
 
-		public Long getId() {
-			return id;
-		}
+    @Column(name = "CREATEDON")
+    @Temporal(TemporalType.DATE)
+    private Date createdOn;
 
-		public void setId(Long id) {
-			this.id = id;
-		}
+    @Column(name = "MODIFIEDON")
+    @Temporal(TemporalType.DATE)
+    private Date modifiedOn;
 
-		public String getBloodGroupName() {
-			return bloodGroupName;
-		}
+	public Long getId() {
+		return id;
+	}
 
-		public void setBloodGroupName(String bloodGroupName) {
-			this.bloodGroupName = bloodGroupName;
-		}
+	public void setId(Long id) {
+		this.id = id;
+	}
 
-		public Date getStartDate() {
-			return startDate;
-		}
+	public String getBloodGroupCode() {
+		return bloodGroupCode;
+	}
 
-		public void setStartDate(Date startDate) {
-			this.startDate = startDate;
-		}
+	public void setBloodGroupCode(String bloodGroupCode) {
+		this.bloodGroupCode = bloodGroupCode;
+	}
 
-		public Date getEndDate() {
-			return endDate;
-		}
+	public String getBloodGroupName() {
+		return bloodGroupName;
+	}
 
-		public void setEndDate(Date endDate) {
-			this.endDate = endDate;
-		}
+	public void setBloodGroupName(String bloodGroupName) {
+		this.bloodGroupName = bloodGroupName;
+	}
 
-		public String getStateId() {
-			return stateId;
-		}
+	public Date getStartDate() {
+		return startDate;
+	}
 
-		public void setStateId(String stateId) {
-			this.stateId = stateId;
-		}
+	public void setStartDate(Date startDate) {
+		this.startDate = startDate;
+	}
 
-		public String getCreatedBy() {
-			return createdBy;
-		}
+	public Date getEndDate() {
+		return endDate;
+	}
 
-		public void setCreatedBy(String createdBy) {
-			this.createdBy = createdBy;
-		}
+	public void setEndDate(Date endDate) {
+		this.endDate = endDate;
+	}
 
-		public String getModifiedBy() {
-			return modifiedBy;
-		}
+	public String getStateId() {
+		return stateId;
+	}
 
-		public void setModifiedBy(String modifiedBy) {
-			this.modifiedBy = modifiedBy;
-		}
+	public void setStateId(String stateId) {
+		this.stateId = stateId;
+	}
 
-		public Date getCreatedOn() {
-			return createdOn;
-		}
+	public String getCreatedBy() {
+		return createdBy;
+	}
 
-		public void setCreatedOn(Date createdOn) {
-			this.createdOn = createdOn;
-		}
+	public void setCreatedBy(String createdBy) {
+		this.createdBy = createdBy;
+	}
 
-		public Date getModifiedOn() {
-			return modifiedOn;
-		}
+	public String getModifiedBy() {
+		return modifiedBy;
+	}
 
-		public void setModifiedOn(Date modifiedOn) {
-			this.modifiedOn = modifiedOn;
-		}
-	    
+	public void setModifiedBy(String modifiedBy) {
+		this.modifiedBy = modifiedBy;
+	}
+
+	public Date getCreatedOn() {
+		return createdOn;
+	}
+
+	public void setCreatedOn(Date createdOn) {
+		this.createdOn = createdOn;
+	}
+
+	public Date getModifiedOn() {
+		return modifiedOn;
+	}
+
+	public void setModifiedOn(Date modifiedOn) {
+		this.modifiedOn = modifiedOn;
+	}
+    
+    
 }

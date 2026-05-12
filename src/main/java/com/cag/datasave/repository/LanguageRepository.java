@@ -7,5 +7,6 @@ import com.cag.datasave.model.bio.LanguageBio;
 
 @Repository
 public interface LanguageRepository extends JpaRepository<LanguageBio, Long>{
-   
+	@Query("SELECT COALESCE(MAX(a.langId), 0) FROM LanguageBio a")
+	Long findMaxId();
 }

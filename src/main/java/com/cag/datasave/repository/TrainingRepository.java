@@ -6,7 +6,13 @@ import org.springframework.stereotype.Repository;
 
 import com.cag.datasave.model.bio.TrainingBio;
 @Repository
-public interface TrainingRepository extends JpaRepository<TrainingBio,Long>{
-	@Query("SELECT COALESCE(MAX(a.rowId), 0) FROM TrainingBio a")
-	Long findMaxId();
+public interface TrainingRepository extends JpaRepository<TrainingBio,String>{
+	@Query(
+			  value = "SELECT COALESCE(MAX(TO_NUMBER(trn_rowid)), 0) " +
+			          "FROM dev_egov.TT_HRMS_TRAINING_MISSING " +
+			          "WHERE REGEXP_LIKE(trn_rowid, '^[0-9]+$')",
+			  nativeQuery = true
+			)
+			Long findMaxId();
+
 }

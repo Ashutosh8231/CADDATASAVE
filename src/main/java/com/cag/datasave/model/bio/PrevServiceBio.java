@@ -9,7 +9,7 @@ import jakarta.persistence.Table;
 import java.util.Date;
 
 @Entity
-@Table(name = "TL_HRMS_SBOOK_EMP_PREV_SRV", schema = "DEV_EGOV_DATA")
+@Table(name = "TL_HRMS_SBOOK_EMP_PREV_SRV_MISSING", schema = "DEV_EGOV")
 public class PrevServiceBio {
 
     @Id

@@ -10,21 +10,22 @@ import jakarta.persistence.Temporal;
 import jakarta.persistence.TemporalType;
 
 @Entity
-@Table(name = "TM_HRMS_RELIGION", schema = "DEV_EGOV_DATA")
+@Table(name = "TM_HRMS_RELIGION_DATA", schema = "DEV_EGOV")
 public class ReligionMaster {
+
     @Id
-    @Column(name = "RELIGION_ID")
+    @Column(name = "RLGN_ID", nullable = false)
     private Long id;
 
-    @Column(name = "RELIGION", length = 200)
-    private String religion;
+    @Column(name = "RLGN_NAME", length = 50, nullable = false)
+    private String religionName;
 
-    @Temporal(TemporalType.DATE)
     @Column(name = "START_DATE")
+    @Temporal(TemporalType.DATE)
     private Date startDate;
 
-    @Temporal(TemporalType.DATE)
     @Column(name = "END_DATE")
+    @Temporal(TemporalType.DATE)
     private Date endDate;
 
     @Column(name = "STATEID", length = 50)
@@ -36,12 +37,12 @@ public class ReligionMaster {
     @Column(name = "MODIFIEDBY", length = 100)
     private String modifiedBy;
 
-    @Temporal(TemporalType.TIMESTAMP)
     @Column(name = "CREATEDON")
+    @Temporal(TemporalType.DATE)
     private Date createdOn;
 
-    @Temporal(TemporalType.TIMESTAMP)
     @Column(name = "MODIFIEDON")
+    @Temporal(TemporalType.DATE)
     private Date modifiedOn;
 
 	public Long getId() {
@@ -52,13 +53,12 @@ public class ReligionMaster {
 		this.id = id;
 	}
 
-
-	public String getReligion() {
-		return religion;
+	public String getReligionName() {
+		return religionName;
 	}
 
-	public void setReligion(String religion) {
-		this.religion = religion;
+	public void setReligionName(String religionName) {
+		this.religionName = religionName;
 	}
 
 	public Date getStartDate() {
@@ -116,6 +116,5 @@ public class ReligionMaster {
 	public void setModifiedOn(Date modifiedOn) {
 		this.modifiedOn = modifiedOn;
 	}
-    
 
 }

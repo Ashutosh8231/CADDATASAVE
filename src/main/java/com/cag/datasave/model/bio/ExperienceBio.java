@@ -4,7 +4,7 @@ import jakarta.persistence.*;
 import java.util.Date;
 
 @Entity
-@Table(name = "TM_HRMS_SBOOK_EXP", schema = "DEV_EGOV_DATA")
+@Table(name = "TM_HRMS_SBOOK_EXP_MISSING", schema = "DEV_EGOV")
 public class ExperienceBio {
 
     @Id

@@ -5,7 +5,7 @@ import java.util.Date;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "TM_HRMS_POSTINGTYPEANDSERVICE", schema = "DEV_EGOV_DATA")
+@Table(name = "TM_HRMS_POSTINGTYPEANDSERVICE", schema = "DEV_EGOV")
 public class PostingTypeServiceMaster {
     @Id
     @Column(name = "PTS_ID")

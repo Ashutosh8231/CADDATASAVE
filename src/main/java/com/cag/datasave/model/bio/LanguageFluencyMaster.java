@@ -5,7 +5,7 @@ import java.util.Date;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "TM_HRMS_LANGUAGE_FRQUENCY", schema = "DEV_EGOV_DATA")
+@Table(name = "TM_HRMS_LANGUAGE_FRQUENCY_MISSING", schema = "DEV_EGOV")
 public class LanguageFluencyMaster {
 	 @Id
 	    @Column(name = "LF_ID")

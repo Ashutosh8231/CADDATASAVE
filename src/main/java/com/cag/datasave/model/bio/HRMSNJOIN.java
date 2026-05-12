@@ -4,7 +4,7 @@ import java.util.Date;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "TT_HRMS_NJOIN", schema = "DEV_EGOV_DATA")
+@Table(name = "TT_HRMS_NJOIN_MISSING", schema = "DEV_EGOV")
 public class HRMSNJOIN {
 
     @Id

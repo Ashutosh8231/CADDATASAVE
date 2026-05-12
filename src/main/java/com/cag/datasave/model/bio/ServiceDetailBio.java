@@ -5,7 +5,7 @@ import jakarta.persistence.*;
 import java.util.Date;
 
 @Entity
-@Table(name = "TL_HRMS_SERVICE_DETAIL", schema = "DEV_EGOV_DATA")
+@Table(name = "TL_HRMS_SERVICE_DETAIL_MISSING", schema = "DEV_EGOV")
 public class ServiceDetailBio {
 
     @Id
@@ -50,7 +50,6 @@ public class ServiceDetailBio {
     @Column(name = "CURRENT_NODAL_OFFICER_WISE")
     private Long currentNodalOfficerWise;
 
-    // ---- Audit Columns ----
     @Temporal(TemporalType.DATE)
     @Column(name = "START_DATE")
     private Date startDate;

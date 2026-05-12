@@ -1,115 +1,139 @@
 package com.cag.datasave.model.bio;
 
 import java.util.Date;
-
 import jakarta.persistence.*;
 
+
 @Entity
-@Table(name = "TM_HRMS_DISTRICT", schema = "DEV_EGOV_DATA")
+@Table(name = "TM_HRMS_DISTRICT", schema = "DEV_EGOV")
 public class DistrictMaster {
-	    @Id
-	    @Column(name = "DISTRICT_ID")
-	    private Long id;
 
-	    @Column(name = "DISTRICT", length = 50)
-	    private String district;
+    @Id
+    @Column(name = "DIST_ID", nullable = false)
+    private Long id;
 
-	    @Temporal(TemporalType.DATE)
-	    @Column(name = "START_DATE")
-	    private Date startDate;
+    @Column(name = "DIST_CODE", length = 50)
+    private String districtCode;
+    
+    @Column(name = "STATE_CODE", length = 50)
+    private String stateCode;
 
-	    @Temporal(TemporalType.DATE)
-	    @Column(name = "END_DATE")
-	    private Date endDate;
+    @Column(name = "DIST_NAME", length = 50)
+    private String districtName;
 
-	    @Column(name = "STATEID", length = 50)
-	    private String stateId;
+    @Temporal(TemporalType.DATE)
+    @Column(name = "START_DATE")
+    private Date startDate;
 
-	    @Column(name = "CREATEDBY", length = 100)
-	    private String createdBy;
+    @Temporal(TemporalType.DATE)
+    @Column(name = "END_DATE")
+    private Date endDate;
 
-	    @Column(name = "MODIFIEDBY", length = 100)
-	    private String modifiedBy;
+    @Column(name = "STATEID", length = 50)
+    private String stateId;
 
-	    @Temporal(TemporalType.TIMESTAMP)
-	    @Column(name = "CREATEDON")
-	    private Date createdOn;
+    @Column(name = "CREATEDBY", length = 20)
+    private String createdBy;
 
-	    @Temporal(TemporalType.TIMESTAMP)
-	    @Column(name = "MODIFIEDON")
-	    private Date modifiedOn;
+    @Column(name = "MODIFIEDBY", length = 20)
+    private String modifiedBy;
 
-		public Long getId() {
-			return id;
-		}
+    @Temporal(TemporalType.TIMESTAMP)
+    @Column(name = "CREATEDON")
+    private Date createdOn;
 
-		public void setId(Long id) {
-			this.id = id;
-		}
+    @Temporal(TemporalType.TIMESTAMP)
+    @Column(name = "MODIFIEDON")
+    private Date modifiedOn;
 
-		public String getDistrict() {
-			return district;
-		}
 
-		public void setDistrict(String district) {
-			this.district = district;
-		}
+    public String getStateCode() {
+		return stateCode;
+	}
 
-		public Date getStartDate() {
-			return startDate;
-		}
+	public void setStateCode(String stateCode) {
+		this.stateCode = stateCode;
+	}
+	
 
-		public void setStartDate(Date startDate) {
-			this.startDate = startDate;
-		}
+	public Long getId() {
+        return id;
+    }
 
-		public Date getEndDate() {
-			return endDate;
-		}
+    public void setId(Long id) {
+        this.id = id;
+    }
 
-		public void setEndDate(Date endDate) {
-			this.endDate = endDate;
-		}
+    public String getDistrictCode() {
+        return districtCode;
+    }
 
-		public String getStateId() {
-			return stateId;
-		}
+    public void setDistrictCode(String districtCode) {
+        this.districtCode = districtCode;
+    }
 
-		public void setStateId(String stateId) {
-			this.stateId = stateId;
-		}
+    public String getDistrictName() {
+        return districtName;
+    }
 
-		public String getCreatedBy() {
-			return createdBy;
-		}
+    public void setDistrictName(String districtName) {
+        this.districtName = districtName;
+    }
 
-		public void setCreatedBy(String createdBy) {
-			this.createdBy = createdBy;
-		}
+    public Date getStartDate() {
+        return startDate;
+    }
 
-		public String getModifiedBy() {
-			return modifiedBy;
-		}
+    public void setStartDate(Date startDate) {
+        this.startDate = startDate;
+    }
 
-		public void setModifiedBy(String modifiedBy) {
-			this.modifiedBy = modifiedBy;
-		}
+    public Date getEndDate() {
+        return endDate;
+    }
 
-		public Date getCreatedOn() {
-			return createdOn;
-		}
+    public void setEndDate(Date endDate) {
+        this.endDate = endDate;
+    }
 
-		public void setCreatedOn(Date createdOn) {
-			this.createdOn = createdOn;
-		}
+    public String getStateId() {
+        return stateId;
+    }
 
-		public Date getModifiedOn() {
-			return modifiedOn;
-		}
+    public void setStateId(String stateId) {
+        this.stateId = stateId;
+    }
 
-		public void setModifiedOn(Date modifiedOn) {
-			this.modifiedOn = modifiedOn;
-		}
-	    
+    public String getCreatedBy() {
+        return createdBy;
+    }
 
+    public void setCreatedBy(String createdBy) {
+        this.createdBy = createdBy;
+    }
+
+    public String getModifiedBy() {
+        return modifiedBy;
+    }
+
+    public void setModifiedBy(String modifiedBy) {
+        this.modifiedBy = modifiedBy;
+    }
+
+    public Date getCreatedOn() {
+        return createdOn;
+    }
+
+    public void setCreatedOn(Date createdOn) {
+        this.createdOn = createdOn;
+    }
+
+    public Date getModifiedOn() {
+        return modifiedOn;
+    }
+
+    public void setModifiedOn(Date modifiedOn) {
+        this.modifiedOn = modifiedOn;
+    }
 }
+

@@ -5,7 +5,7 @@ import jakarta.persistence.*;
 import java.util.Date;
 
 @Entity
-@Table(name = "TM_HRMS_QUALIFICATION", schema = "DEV_EGOV_DATA")
+@Table(name = "TM_HRMS_QUALIFICATION_MISSING", schema = "DEV_EGOV")
 public class QualificationBio {
 
     @Id

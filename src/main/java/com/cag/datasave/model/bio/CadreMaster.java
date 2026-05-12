@@ -4,7 +4,7 @@ import java.util.Date;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "TM_HRMS_CADRE", schema = "DEV_EGOV_DATA")
+@Table(name = "TM_HRMS_CADRE", schema = "DEV_EGOV")
 public class CadreMaster {
 	    @Id
 	    @Column(name = "CADRE_ID")

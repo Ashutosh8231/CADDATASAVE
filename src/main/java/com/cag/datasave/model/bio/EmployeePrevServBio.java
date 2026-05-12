@@ -4,7 +4,7 @@ import jakarta.persistence.*;
 import java.util.Date;
 
 @Entity
-@Table(name = "TL_HRMS_SBOOK_EMP_PREV_SRV", schema = "DEV_EGOV_DATA")
+@Table(name = "TL_HRMS_SBOOK_EMP_PREV_SRV_MISSING", schema = "DEV_EGOV")
 public class EmployeePrevServBio {
 
     @Id
@@ -69,8 +69,6 @@ public class EmployeePrevServBio {
 
     @Column(name = "SEPS_BEFORE_JOIN")
     private Integer beforeJoin;
-
-    // ------- Getters & Setters -------
 
     public Long getId() {
         return id;

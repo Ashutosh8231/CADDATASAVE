@@ -4,21 +4,21 @@ import jakarta.persistence.*;
 import java.util.Date;
 
 @Entity
-@Table(name = "AUGMS_USER", schema = "AUGMENT_DATA")
+@Table(name = "AUGMS_USER_MISSING", schema = "AUGMENT")
 public class AugumentUser {
 
-    @Id 
-    @Column(name = "USERID", length = 30, nullable = false)
+    @Id
+    @Column(name = "USERID", length = 30)
     private String userId;
 
-    @Column(name = "USERPASSWORD", length = 50)
+    @Column(name = "USERPASSWORD", length = 60)
     private String userPassword;
 
     @Column(name = "ALIASNAME", length = 100)
     private String aliasName;
 
-    @Column(name = "ISACTIVE", length = 1)
-    private String isActive = "Y";
+    @Column(name = "ISACTIVE", columnDefinition = "CHAR(1)")
+    private String isActive;
 
     @Column(name = "USERHANDLE", length = 100)
     private String userHandle;
@@ -41,7 +41,7 @@ public class AugumentUser {
     @Column(name = "MOBILENO", length = 20)
     private String mobileNo;
 
-    @Column(name = "COSTPERHOUR")
+    @Column(name = "COSTPERHOUR" )
     private Double costPerHour;
 
     @Column(name = "USRBRKSTATUS", length = 1)

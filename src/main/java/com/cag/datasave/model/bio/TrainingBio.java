@@ -6,16 +6,16 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 @Entity
-@Table(name = "TT_HRMS_TRAINING", schema = "DEV_EGOV_DATA")
+@Table(name = "TT_HRMS_TRAINING_MISSING", schema = "DEV_EGOV")
 public class TrainingBio {
 
     @Id
     @Column(name = "TRN_ROWID", length = 26)
-    private Long rowId;
+    private String rowId;
 
-    @Column(name = "TRN_EMPLOYEEID", length = 8)
+    @Column(name = "TRN_EMPLOYEEID", length = 20)
     private String employeeId;
-
+ 
     @Column(name = "TRN_EMPLOYEENAME", length = 128)
     private String employeeName;
 
@@ -60,11 +60,11 @@ public class TrainingBio {
 
     // ---------------- Getters and Setters ----------------
 
-    public Long getRowId() {
+    public String getRowId() {
         return rowId;
     }
 
-    public void setRowId(Long rowId) {
+    public void setRowId(String rowId) {
         this.rowId = rowId;
     }
 

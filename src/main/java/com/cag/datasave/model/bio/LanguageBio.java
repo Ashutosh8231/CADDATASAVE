@@ -3,11 +3,10 @@ import jakarta.persistence.*;
 import java.util.Date;
 
 @Entity
-@Table(name = "TL_HRMS_LANGUAGE", schema = "DEV_EGOV_DATA")
+@Table(name = "TL_HRMS_LANGUAGE_MISSING", schema = "DEV_EGOV")
 public class LanguageBio {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "LANG_ID")
     private Long langId;
 
@@ -18,7 +17,7 @@ public class LanguageBio {
     private String languageKnown;
 
     @Column(name = "READ_LEVEL")
-    private Integer readLevel;   // stores 289, 290 etc.
+    private Integer readLevel;  
 
     @Column(name = "SPEAK_LEVEL")
     private Integer speakLevel;

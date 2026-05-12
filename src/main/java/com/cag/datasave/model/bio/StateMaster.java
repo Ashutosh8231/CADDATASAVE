@@ -5,21 +5,28 @@ import java.util.Date;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "TM_HRMS_STATE", schema = "DEV_EGOV_DATA")
+@Table(name = "TM_HRMS_STATE", schema = "DEV_EGOV")
 public class StateMaster {
+
     @Id
-    @Column(name = "STATE_ID")
+    @Column(name = "STAT_ID", nullable = false)
     private Long id;
 
-    @Column(name = "STATE", length = 50)
-    private String state;
+    @Column(name = "STAT_CODE", length = 50, nullable = false)
+    private String stateCode;
 
-    @Temporal(TemporalType.DATE)
+    @Column(name = "STAT_NAME", length = 50)
+    private String stateName;
+
+    @Column(name = "STAT_CNTR_ID")
+    private Long countryId;
+
     @Column(name = "START_DATE")
+    @Temporal(TemporalType.DATE)
     private Date startDate;
 
-    @Temporal(TemporalType.DATE)
     @Column(name = "END_DATE")
+    @Temporal(TemporalType.DATE)
     private Date endDate;
 
     @Column(name = "STATEID", length = 50)
@@ -31,13 +38,19 @@ public class StateMaster {
     @Column(name = "MODIFIEDBY", length = 100)
     private String modifiedBy;
 
-    @Temporal(TemporalType.TIMESTAMP)
     @Column(name = "CREATEDON")
+    @Temporal(TemporalType.DATE)
     private Date createdOn;
 
-    @Temporal(TemporalType.TIMESTAMP)
     @Column(name = "MODIFIEDON")
+    @Temporal(TemporalType.DATE)
     private Date modifiedOn;
+
+    @Column(name = "STAT_NAME_HINDI", columnDefinition = "NVARCHAR2(255)")
+    private String stateNameHindi;
+    
+    @Column(name="OLD_STATE_ID",length=100)
+    private long oldStateId;
 
 	public Long getId() {
 		return id;
@@ -47,12 +60,28 @@ public class StateMaster {
 		this.id = id;
 	}
 
-	public String getState() {
-		return state;
+	public String getStateCode() {
+		return stateCode;
 	}
 
-	public void setState(String state) {
-		this.state = state;
+	public void setStateCode(String stateCode) {
+		this.stateCode = stateCode;
+	}
+
+	public String getStateName() {
+		return stateName;
+	}
+
+	public void setStateName(String stateName) {
+		this.stateName = stateName;
+	}
+
+	public Long getCountryId() {
+		return countryId;
+	}
+
+	public void setCountryId(Long countryId) {
+		this.countryId = countryId;
 	}
 
 	public Date getStartDate() {
@@ -110,4 +139,14 @@ public class StateMaster {
 	public void setModifiedOn(Date modifiedOn) {
 		this.modifiedOn = modifiedOn;
 	}
+
+	public String getStateNameHindi() {
+		return stateNameHindi;
+	}
+
+	public void setStateNameHindi(String stateNameHindi) {
+		this.stateNameHindi = stateNameHindi;
+	}
+    
+    
 }

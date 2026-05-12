@@ -4,10 +4,10 @@ import java.util.Date;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "TM_HRMS_SUBCADRE", schema = "DEV_EGOV_DATA")
+@Table(name = "TM_HRMS_SUBCADRE", schema = "DEV_EGOV")
 public class SubCadreMaster {
     	@Id
-	    @Column(name = "CADRE_ID")
+	    @Column(name = "SUB_CADRE_ID")
 	    private Long subCadreId;
 
 	    @Column(name = "SUBCADRE_NAME", length = 200)
@@ -15,7 +15,7 @@ public class SubCadreMaster {
 
 	    @Temporal(TemporalType.DATE)
 	    @Column(name = "START_DATE")
-	    private Date startDate;
+	    private Date startDate;  
 
 	    @Temporal(TemporalType.DATE)
 	    @Column(name = "END_DATE")

@@ -5,21 +5,22 @@ import java.util.Date;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "TM_HRMS_SALUTATION", schema = "DEV_EGOV_DATA")
+@Table(name = "TM_HRMS_SALUTATION", schema = "DEV_EGOV")
 public class SalutationMaster {
+
     @Id
-    @Column(name = "SALUTATION_ID")
+    @Column(name = "SALU_ID", nullable = false)
     private Long id;
 
-    @Column(name = "SALUTATION", length = 200)
-    private String salutation;
+    @Column(name = "SALU_NAME", length = 100)
+    private String salutationName;
 
-    @Temporal(TemporalType.DATE)
     @Column(name = "START_DATE")
+    @Temporal(TemporalType.DATE)
     private Date startDate;
 
-    @Temporal(TemporalType.DATE)
     @Column(name = "END_DATE")
+    @Temporal(TemporalType.DATE)
     private Date endDate;
 
     @Column(name = "STATEID", length = 50)
@@ -31,13 +32,16 @@ public class SalutationMaster {
     @Column(name = "MODIFIEDBY", length = 100)
     private String modifiedBy;
 
-    @Temporal(TemporalType.TIMESTAMP)
     @Column(name = "CREATEDON")
+    @Temporal(TemporalType.DATE)
     private Date createdOn;
 
-    @Temporal(TemporalType.TIMESTAMP)
     @Column(name = "MODIFIEDON")
+    @Temporal(TemporalType.DATE)
     private Date modifiedOn;
+
+    @Column(name = "SALU_TYPE", length = 3)
+    private String salutationType;
 
 	public Long getId() {
 		return id;
@@ -47,12 +51,12 @@ public class SalutationMaster {
 		this.id = id;
 	}
 
-	public String getSalutation() {
-		return salutation;
+	public String getSalutationName() {
+		return salutationName;
 	}
 
-	public void setSalutation(String salutation) {
-		this.salutation = salutation;
+	public void setSalutationName(String salutationName) {
+		this.salutationName = salutationName;
 	}
 
 	public Date getStartDate() {
@@ -110,7 +114,15 @@ public class SalutationMaster {
 	public void setModifiedOn(Date modifiedOn) {
 		this.modifiedOn = modifiedOn;
 	}
-    
 
+	public String getSalutationType() {
+		return salutationType;
+	}
+
+	public void setSalutationType(String salutationType) {
+		this.salutationType = salutationType;
+	}
+
+	
 }
 

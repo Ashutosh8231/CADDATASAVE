@@ -3,7 +3,7 @@ import jakarta.persistence.*;
 import java.util.Date;
 
 @Entity
-@Table(name = "TM_HRMS_CATEGORY", schema = "DEV_EGOV_DATA")
+@Table(name = "TM_HRMS_CATEGORY", schema = "DEV_EGOV")
 public class HrmsCategory {
 
     @Id
@@ -17,7 +17,7 @@ public class HrmsCategory {
     private String status;
 
     @Column(name = "STATEID", length = 50)
-    private String stateId;
+    private String stateId; 
 
     @Column(name = "CREATEDBY", length = 50)
     private String createdBy;

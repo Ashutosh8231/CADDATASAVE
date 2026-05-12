@@ -6,7 +6,7 @@ import jakarta.persistence.*;
 
 
 @Entity
-@Table(name = "TM_HRMS_LANGUAGE", schema = "DEV_EGOV_DATA")
+@Table(name = "TM_HRMS_LANGUAGE", schema = "DEV_EGOV")
 public class LanguageMaster {
     @Id
     @Column(name = "LANG_ID")

@@ -7,6 +7,7 @@ import java.io.InputStreamReader;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -14,6 +15,7 @@ import java.util.Base64;
 import java.util.Date;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -1322,6 +1324,7 @@ public class EmployeeProfileService {
             throw new RuntimeException("❌ Error parsing and saving Employee Profile JSON", e);
     }
 }
+    
 
     //SAVE THE DESIGNATIONS DATA 
     @Transactional
@@ -2254,7 +2257,188 @@ public class EmployeeProfileService {
         }
     }
 
-    
+    @Transactional
+    public void savePayDetailsFromJsonOfEmployeeExel(MultipartFile file) {
+
+        System.out.println("🚀 Starting Pay-details Excel sync");
+
+        try (Workbook workbook =
+                     WorkbookFactory.create(file.getInputStream())) {
+
+            Sheet sheet = workbook.getSheetAt(0);
+
+            DateTimeFormatter formatter =
+                    DateTimeFormatter.ofPattern("dd-MM-yyyy");
+
+            for (int i = 1; i <= sheet.getLastRowNum(); i++) {
+
+                try {
+
+                    Row row = sheet.getRow(i);
+
+                    if (row == null) {
+                        continue;
+                    }
+
+                   String employeeId =
+                            getCellValue1(row.getCell(0));
+
+                    String empCode =
+                            getCellValue1(row.getCell(1));
+
+                    String payLevelStr =
+                            getCellValue1(row.getCell(2));
+
+                    String basicSalaryStr =
+                            getCellValue1(row.getCell(3));
+
+                    String effectiveDateStr =
+                            getCellValue1(row.getCell(4));
+
+                    
+                    if (empCode == null ||
+                            empCode.isBlank()) {
+
+                        System.out.println(
+                                "⚠️ Empty emp code at row "
+                                        + i);
+
+                        continue;
+                    }
+
+              
+
+                    List<EmployeeBio> employees =
+                            employeeRepository
+                                    .findByEmpCode(empCode);
+
+                    if (employees.isEmpty()) {
+
+                        System.out.println(
+                                "⚠️ Employee not found : "
+                                        + empCode);
+
+                        continue;
+                    }
+
+                    // =========================================
+                    // CONVERT VALUES
+                    // =========================================
+
+                    Integer payLevel = null;
+
+                    Double basicSalary = null;
+
+                    LocalDate effectiveDate = null;
+
+                    if (payLevelStr != null &&
+                            !payLevelStr.isBlank()) {
+
+                        payLevel = Integer.parseInt(
+                                payLevelStr);
+                    }
+
+                    if (basicSalaryStr != null &&
+                            !basicSalaryStr.isBlank()) {
+
+                        basicSalary = Double.parseDouble(
+                                basicSalaryStr);
+                    }
+
+                    if (effectiveDateStr != null &&
+                            !effectiveDateStr.isBlank()) {
+
+                        effectiveDateStr =
+                                effectiveDateStr
+                                        .replace("/", "-");
+
+                        effectiveDate =
+                                LocalDate.parse(
+                                        effectiveDateStr,
+                                        formatter);
+                    }
+                    
+                    Long payLevelId = null;
+
+                    if (payLevelStr != null &&
+                            !payLevelStr.isBlank()) {
+
+                        payLevelId =
+                                hrmsPayLevelRepository
+                                        .findPayLevelIdByName(
+                                                payLevelStr);
+                    }
+                    
+                    Long sepdId =
+                            hrmsSbookEmpPayDtlRepository
+                                    .getNextSepdId();
+
+                    
+
+                    for (EmployeeBio emp : employees) {
+
+                        HrmsSbookEmpPayDtl payDtl =
+                                new HrmsSbookEmpPayDtl();
+
+                        payDtl.setId(sepdId);
+                        payDtl.setEmployeeId(
+                                emp.getEmployeeId());
+
+                        payDtl.setBasic(
+                                basicSalary);
+
+                        payDtl.setPayLevel(
+                        		payLevelId);
+
+                        if (effectiveDate != null) {
+
+                            payDtl.setFromDate(
+                                    java.sql.Date.valueOf(
+                                            effectiveDate));
+                        }
+
+                        hrmsSbookEmpPayDtlRepository
+                                .save(payDtl);
+                    }
+
+                    System.out.println(
+                            "✅ Pay details saved for empCode : "
+                                    + empCode);
+
+                } catch (Exception rowException) {
+
+                    System.out.println(
+                            "❌ Error at row : " + i);
+
+                    rowException.printStackTrace();
+                }
+            }
+
+        } catch (Exception e) {
+
+            e.printStackTrace();
+
+            throw new RuntimeException(
+                    "Error while parsing pay-details excel",
+                    e);
+        }
+    }
+
+//    private String getCellValue1(Cell cell) {
+//
+//        if (cell == null) {
+//
+//            return "";
+//        }
+//
+//        DataFormatter formatter =
+//                new DataFormatter();
+//
+//        return formatter
+//                .formatCellValue(cell)
+//                .trim();
+//    }
+//    
     @Autowired
     private HrmsPayLevelRepository hrmsPayLevelRepository;
     
@@ -2490,7 +2674,7 @@ public class EmployeeProfileService {
                 // OU_ID
                // if (ouidStr != null && !ouidStr.isBlank()) {
                 // 4517,3374,3599,3342,3373
-                	Long ouId = (long)1239;
+                	Long ouId = (long)3592;
                 	entity.setOuId(ouId);                 
                 	///}
 
@@ -4544,6 +4728,1093 @@ public class EmployeeProfileService {
             return "❌ Error: " + e.getMessage();
         }
     }
+    
+    @Autowired
+    private SalutationRepository salutationRepository2;
+    
+    @Autowired
+    private AugumentOURepository augmentOuRepository;
+    
+    @Transactional
+    public void parseExcelAndSaveEmployeeData(MultipartFile file) {
+
+        System.out.println("Inside parse and save data");
+        System.out.println("data we are getting " + file);
+
+        try (Workbook workbook =
+                     WorkbookFactory.create(file.getInputStream())) {
+
+            Sheet sheet = workbook.getSheetAt(0);
+
+            DateTimeFormatter formatter =
+                    DateTimeFormatter.ofPattern("dd-MM-yyyy");
+
+            for (int i = 1; i <= sheet.getLastRowNum(); i++) {
+
+                Row row = sheet.getRow(i);
+
+                if (row == null) {
+                    continue;
+                }
+
+                // =========================================
+                // READ EXCEL VALUES
+                // =========================================
+
+                String ehrmsCode =
+                        getCellValue1(row.getCell(0));
+
+                String salutation =
+                        getCellValue1(row.getCell(1));
+
+                String firstName =
+                        getCellValue1(row.getCell(2));
+
+                String employeeName =
+                        getCellValue1(row.getCell(3));
+
+                String designation =
+                        getCellValue1(row.getCell(4));
+
+                String emailId =
+                        getCellValue1(row.getCell(5));
+
+                String oldEmailId =
+                        getCellValue1(row.getCell(6));
+
+                String gender =
+                        getCellValue1(row.getCell(7));
+
+                String dobString =
+                        getCellValue1(row.getCell(8));
+
+                String joiningDateString =
+                        getCellValue1(row.getCell(9));
+
+                String officeName =
+                        getCellValue1(row.getCell(10));
+
+                // =========================================
+                // PARSE DATES
+                // =========================================
+
+                LocalDate dob = null;
+
+                LocalDate joiningDate = null;
+
+
+                if (dobString != null &&
+                        !dobString.isBlank()) {
+
+                    dobString = dobString.replace("-", "/");
+
+                    DateTimeFormatter formatter1 =
+                            DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
+                    dob = LocalDate.parse(
+                            dobString,
+                            formatter1);
+                }
+                
+
+                if (joiningDateString != null &&
+                        !joiningDateString.isBlank()) {
+
+                    joiningDateString =
+                            joiningDateString.replace("-", "/");
+
+                    DateTimeFormatter formatter1 =
+                            DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
+                    joiningDate = LocalDate.parse(
+                            joiningDateString,
+                            formatter1);
+                }
+
+                // =========================================
+                // GENERATED VALUES
+                // =========================================
+
+                String uniqueWfoId =
+                        "NEWSERVICEBOOK" +
+                                new SimpleDateFormat(
+                                        "yyyyMMddHHmmssSSS")
+                                        .format(new Date());
+
+                String uniqueNjId =
+                        "NEWJOINING" +
+                                new SimpleDateFormat(
+                                        "yyyyMMddHHmmssSSS")
+                                        .format(new Date());
+
+                Long empSeq =
+                        employeeRepository
+                                .getNextEmployeeSequence();
+
+                String empId =
+                        String.valueOf(empSeq);
+
+                String password =
+                		employeeName.replaceAll(" ", "")
+                                + "@123";
+
+                String ouId = "1";
+                
+                String designationId =
+                        augmsDesignationRepository
+                                .findDesignationIdByName(
+                                        designation);
+
+                // =========================================
+                // FETCH SALUTATION ID
+                // =========================================
+
+                Long salutationId =
+                        salutationRepository2
+                                .findIdBySalutationName(
+                                        salutation);
+
+                if (salutationId == null) {
+
+                    salutationId = 10575L;
+                }
+
+                // =========================================
+                // SAVE AUGMS_EMPLOYEE
+                // =========================================
+
+                EmployeeBio employee =
+                        new EmployeeBio();
+
+                employee.setEmployeeId(empId);
+
+                employee.setEmpCode(ehrmsCode);
+
+                employee.setEmployeeName(employeeName);
+
+                employee.setEmailId(emailId);
+
+                employee.setOuId("4624");
+
+                employee.setIsActive("Y");
+
+                employee.setSysObject("N");
+
+                employee.setCreatedBy("ADMIN");
+
+                employee.setCreatedOn(new Date());
+
+                employee.setStateId("SAVED");
+
+                employee.setSalutationId(salutationId);
+                
+                employee.setEmployeeTypeId(1L);
+                
+                employee.setEmployeeStatusId(1L);
+                
+                employee.setFirstNameEn(firstName);
+                
+                employee.setEhrmsCode(ehrmsCode);
+                
+                employee.setOfficeCode(ouId);
+
+                employee.setSexId(
+                        gender.equalsIgnoreCase("MALE")
+                                ? 1L
+                                : 2L);
+
+                if (dob != null) {
+
+                    employee.setDob(
+                            java.sql.Date.valueOf(dob));
+
+                    employee.setRetirementDate(
+                            java.sql.Date.valueOf(
+                                    dob.plusYears(60)));
+                }
+
+                if (joiningDate != null) {
+
+                    employee.setDojToGsi(
+                            java.sql.Date.valueOf(
+                                    joiningDate));
+                }
+
+                employeeRepository.save(employee);
+
+                // =========================================
+                // SAVE SERVICE HISTORY
+                // =========================================
+
+                Long historyId =
+                        employeeServiceHistoryRepository
+                                .getNextServiceHistorySequence();
+
+                EmployeeServiceHistory history =
+                        new EmployeeServiceHistory();
+
+                history.setId(historyId);
+
+                history.setEmployeeId(empId);
+
+                history.setNewDesignationId(
+                		designationId);
+
+
+                history.setToOrgUnitId(
+                        "4624");
+
+                if (joiningDate != null) {
+
+                    history.setJoiningDate(
+                            java.sql.Date.valueOf(
+                                    joiningDate));
+                }
+
+                employeeServiceHistoryRepository
+                        .save(history);
+
+                // =========================================
+                // SAVE AUGTX_WFO
+                // =========================================
+
+                AugtxWfo wfo =
+                        new AugtxWfo();
+
+                wfo.setWfoId(uniqueWfoId);
+
+                wfo.setGroupId("GSIGROUP");
+
+                wfo.setProcessId("NEWSERVICEBOOK");
+
+                wfo.setProcessVersion(1);
+
+                wfo.setBoDefnId("NEWSERVICEBOOKBO");
+
+                wfo.setBoVersion(1);
+
+                wfo.setStateName("Approved");
+
+                wfo.setActivityStatus("UNCLAIMED");
+
+                wfo.setActivityId("SAVE");
+
+                wfo.setActivityName("Save");
+
+                wfo.setCreatedBy("ADMIN");
+
+                wfo.setIsClosed("N");
+
+                wfo.setCreationTime(new Date());
+
+                wfo.setStateId("APPROVED");
+
+                augtxWfoRepository.save(wfo);
+
+                // =========================================
+                // SAVE TT_HRMS_SBOOK
+                // =========================================
+
+                HRMSSBOOK sbook =
+                        new HRMSSBOOK();
+
+                sbook.setWfoid(uniqueWfoId);
+
+                sbook.setEmployeeId(empId);
+
+                sbook.setNewJoiningId(uniqueNjId);
+
+                sbook.setJustification(
+                        "DATA MIGRATION");
+
+                hrmssbookRepository.save(sbook);
+
+                // =========================================
+                // SAVE NJOIN
+                // =========================================
+
+                HRMSNJOIN njoin =
+                        new HRMSNJOIN();
+
+                njoin.setWfoId(uniqueNjId);
+
+                hrmsnjoinRepository.save(njoin);
+
+                // =========================================
+                // SAVE AUGMS_USER
+                // =========================================
+
+                AugumentUser user =
+                        new AugumentUser();
+
+                user.setUserId(empId);
+
+                user.setUserPassword(password);
+
+                user.setAliasName(employeeName);
+
+                user.setIsActive("Y");
+
+                user.setUserHandle("ADMIN");
+
+                user.setCategoryId("EMPLOYEE");
+
+                user.setOuId(ouId);
+
+                user.setSysObject("N");
+
+                user.setCostPerHour(12.3);
+
+                user.setUsrBrkStatus("N");
+
+                user.setUserStatus("ACTIVE");
+
+                user.setStateId("SAVED");
+
+                user.setCreatedBy("ADMIN");
+
+                user.setCreatedOn(new Date());
+
+                user.setEmailId(emailId);
+
+                augumentUserRepository.save(user);
+
+                System.out.println(
+                        "Employee Migrated Successfully : "
+                                + employeeName);
+            }
+
+        } catch (Exception e) {
+
+            e.printStackTrace();
+
+            throw new RuntimeException(
+                    "Error while parsing excel", e);
+        }
+    }
+    
+    
+    @Transactional
+    public void saveFamilyDetailsFromExcel(
+            MultipartFile file) {
+
+        System.out.println(
+                "--------------- START: Saving Family Details From Excel ---------------");
+
+        try (Workbook workbook =
+                     WorkbookFactory.create(
+                             file.getInputStream())) {
+
+            Sheet sheet =
+                    workbook.getSheetAt(0);
+
+            DateTimeFormatter formatter =
+                    DateTimeFormatter.ofPattern(
+                            "EEEE, MMMM dd, yyyy",
+                            Locale.ENGLISH);
+
+            for (int i = 1;
+                 i <= sheet.getLastRowNum();
+                 i++) {
+
+                try {
+
+                    Row row = sheet.getRow(i);
+
+                    if (row == null) {
+                        continue;
+                    }
+
+                    // =====================================
+                    // READ EXCEL DATA
+                    // =====================================
+
+                    String empCode =
+                            getCellValue1(
+                                    row.getCell(0));
+
+                    String memberName =
+                            getCellValue1(
+                                    row.getCell(1));
+
+                    String relation =
+                            getCellValue1(
+                                    row.getCell(2));
+
+                    String dobString =
+                            getCellValue1(
+                                    row.getCell(3));
+
+                    System.out.println(dobString);
+                    String maritalStatus =
+                            getCellValue1(
+                                    row.getCell(4));
+
+                    System.out.println(
+                            "\nProcessing Employee Code : "
+                                    + empCode);
+
+                    // =====================================
+                    // VALIDATION
+                    // =====================================
+
+                    if (empCode == null ||
+                            empCode.isBlank()) {
+
+                        System.out.println(
+                                "⚠️ Empty Employee Code at row : "
+                                        + i);
+
+                        continue;
+                    }
+
+                    // =====================================
+                    // FETCH EMPLOYEE ID
+                    // =====================================
+
+                    List<String> ids =
+                            employeeRepository
+                                    .findEmployeeIdByEmpCode(
+                                            empCode);
+
+                    String employeeId =
+                            ids.isEmpty()
+                                    ? null
+                                    : ids.get(0);
+
+                    if (employeeId == null) {
+
+                        System.out.println(
+                                "⚠️ Employee not found for : "
+                                        + empCode);
+
+                        continue;
+                    }
+                    Long nextId =
+                    		familyRepo.getNextFamilySequence();
+                    
+//                    Long nextId =
+//                    		familyRepo.findMaxId()+1;
+
+                    Long relationId =
+                            relationRepo
+                                    .findIdByRelationName(
+                                            relation);
+
+                    Long maritalStatusId =
+                            maritalStatusRepository
+                                    .findIdByName(
+                                            maritalStatus);
+
+                    Date dob = null;
+
+                    if (dobString != null &&
+                            !dobString.isBlank()) {
+
+                        LocalDate localDate =
+                                LocalDate.parse(
+                                        dobString,
+                                        formatter);
+
+                        dob = java.sql.Date.valueOf(
+                                localDate);
+                    }
+
+                    EmployeeFamilyDetailData entity =
+                            new EmployeeFamilyDetailData();
+
+                    entity.setId(nextId);
+
+                    entity.setEmployeeId(employeeId);
+
+                    entity.setMemberName(memberName);
+
+                    entity.setRelationId(relationId);
+
+                    entity.setMaritalStatus(
+                            maritalStatusId);
+
+                    entity.setDob(dob);
+
+
+                    if (relation != null &&
+                            (relation.equalsIgnoreCase(
+                                    "Daughter")
+                             || relation.equalsIgnoreCase(
+                                    "Son"))) {
+
+                        entity.setMemberType("CHILD");
+                    } else {
+
+                        entity.setMemberType("FAMILY");
+                    }
+
+                    entity.setDependent("Y");
+
+                    // =====================================
+                    // SAVE
+                    // =====================================
+
+                    familyRepo.save(entity);
+
+                    System.out.println(
+                            "✅ Family detail saved for : "
+                                    + employeeId);
+
+                } catch (Exception rowException) {
+
+                    System.out.println(
+                            "❌ Error at row : " + i);
+
+                    rowException.printStackTrace();
+                }
+            }
+
+        } catch (Exception e) {
+
+            e.printStackTrace();
+
+            throw new RuntimeException(
+                    "Error while parsing family excel",
+                    e);
+        }
+
+        System.out.println(
+                "--------------- END: Saving Family Details From Excel ---------------");
+    }
+
+//    private String getCellValue1(Cell cell) {
+//
+//        if (cell == null) {
+//
+//            return "";
+//        }
+//
+//        DataFormatter formatter =
+//                new DataFormatter();
+//
+//        return formatter
+//                .formatCellValue(cell)
+//                .trim();
+//    }
+
+    private String getCellValue1(Cell cell) {
+
+        if (cell == null) {
+
+            return "";
+        }
+
+        DataFormatter formatter =
+                new DataFormatter();
+
+        return formatter
+                .formatCellValue(cell)
+                .trim();
+    }
+    
+    public List<String> generateUpdateQueries(
+            MultipartFile file) {
+
+        List<String> queries = new ArrayList<>();
+
+        try (Workbook workbook =
+                     WorkbookFactory.create(file.getInputStream())) {
+
+            Sheet sheet = workbook.getSheetAt(0);
+
+            for (int i = 1; i <= sheet.getLastRowNum(); i++) {
+
+                Row row = sheet.getRow(i);
+
+                if (row == null) {
+                    continue;
+                }
+
+                String empCode =
+                		getCellValue2(row.getCell(2));
+
+                String ehrmsCode =
+                		getCellValue2(row.getCell(3));
+
+                String email =
+                		getCellValue2(row.getCell(7));
+
+                if (email.isBlank()) {
+                    continue;
+                }
+
+                String query =
+                        "UPDATE AUGMENT.AUGMS_EMPLOYEE " +
+                        "SET OFFICE_CODE='" + empCode + "', " +
+                        "EHRMS_CODE='" + ehrmsCode + "' " +
+                        "WHERE EMAIL_ID='" + email + "';";
+
+                queries.add(query);
+            }
+
+        } catch (Exception e) {
+
+            throw new RuntimeException(
+                    "Error processing excel file",
+                    e);
+        }
+
+        return queries;
+    }
+
+    private String getCellValue2(Cell cell) {
+
+        if (cell == null) {
+            return "";
+        }
+
+        return new DataFormatter()
+                .formatCellValue(cell)
+                .trim();
+    }
+
+    public void uploadEmployeeExcel840(MultipartFile file) {
+
+    	try (Workbook workbook = WorkbookFactory.create(file.getInputStream())) {
+    		
+    		Sheet sheet = workbook.getSheetAt(0);
+
+    		for (int i = 1; i <= sheet.getLastRowNum(); i++) {
+
+    		    try {
+
+    		        System.out.println("==================================");
+    		        System.out.println("Processing Row : " + (i + 1));
+    		        System.out.println("==================================");
+
+    		        Row row = sheet.getRow(i);
+
+    		        if (row == null) {
+    		            continue;
+    		        }
+
+    		        String officeName = getCellValue3(row.getCell(1));
+    		        String employeeName = getCellValue3(row.getCell(2));
+    		        String officeAssignedCode = getCellValue3(row.getCell(3));
+    		        String ehrmsCode = getCellValue3(row.getCell(4));
+    		        String designationName = getCellValue3(row.getCell(5));
+    		        String gender = getCellValue3(row.getCell(9));
+    		        String email = getCellValue3(row.getCell(10));
+    		        String dobString = getCellValue3(row.getCell(11));
+    		        Cell dobCell = row.getCell(11);
+    		        
+    		        LocalDate joiningDate = LocalDate.of(2000, 1, 1);
+
+    		        LocalDate dob = null;
+
+    		        if (dobCell != null) {
+
+    		            if (dobCell.getCellType() == CellType.NUMERIC
+    		                    && DateUtil.isCellDateFormatted(dobCell)) {
+
+    		                dob = dobCell.getDateCellValue()
+    		                        .toInstant()
+    		                        .atZone(ZoneId.systemDefault())
+    		                        .toLocalDate();
+
+    		            } else {
+
+    		                dob = parseDob(getCellValue3(dobCell));
+    		            }
+    		        }    		        designationName = designationName
+    		                .replace('\u00A0', ' ')
+    		                .replaceAll("\\s+", " ")
+    		                .trim();
+
+    		        System.out.println("Office Name = " + officeName);
+    		        System.out.println("Employee Name = " + employeeName);
+    		        System.out.println("Designation = " + designationName);
+
+    		        AugumentOU ou =
+    		                augmentOuRepository
+    		                        .findByOuName(officeName)
+    		                        .orElseThrow(() ->
+    		                                new RuntimeException(
+    		                                        "OU Not Found : "
+    		                                                + officeName));
+
+    		        String ouId = ou.getOuId();
+
+    		        System.out.println("OU ID = " + ouId);
+
+    		        String designationId =
+    		                augmsDesignationRepository
+    		                        .findDesignationIdByName(
+    		                                designationName);
+    		        
+    		        String uniqueWfoId =
+                            "NEWSERVICEBOOK" +
+                                    new SimpleDateFormat(
+                                            "yyyyMMddHHmmssSSS")
+                                            .format(new Date());
+
+                    String uniqueNjId =
+                            "NEWJOINING" +
+                                    new SimpleDateFormat(
+                                            "yyyyMMddHHmmssSSS")
+                                            .format(new Date());
+                    String password =
+                    		employeeName.replaceAll(" ", "")
+                                    + "@123";
+
+
+
+    		        System.out.println("DesignationId = " + designationId);
+
+    		        if (designationId == null) {
+
+    		            throw new RuntimeException(
+    		                    "Designation Not Found : "
+    		                            + designationName);
+    		        }
+
+    		        Long salutationId =
+    		                "MALE".equalsIgnoreCase(gender)
+    		                        ? 1L
+    		                        : 3L;
+
+    		        System.out.println("SalutationId = "
+    		                + salutationId);
+
+
+    		        Long seq =
+    		                employeeRepository
+    		                        .getNextEmployeeSequence();
+
+    		        String employeeId =
+    		                String.valueOf(seq);
+
+    		        System.out.println("EmployeeId = "
+    		                + employeeId);
+
+    		        EmployeeBio employee =
+    		                new EmployeeBio();
+
+    		        employee.setEmployeeId(
+    		                employeeId);
+
+    		        employee.setEmpCode(
+    		                officeAssignedCode);
+
+    		        employee.setEmployeeName(
+    		                employeeName);
+
+    		        employee.setFirstNameEn(
+    		                employeeName);
+
+    		        employee.setEmailId(
+    		                email);
+
+    		        employee.setOuId(
+    		                ouId);
+
+    		        employee.setCreatedBy(
+    		                "ADMIN");
+
+    		        employee.setCreatedOn(
+    		                new Date());
+
+    		        employee.setIsActive(
+    		                "Y");
+
+    		        employee.setSysObject(
+    		                "N");
+
+    		        employee.setStateId(
+    		                "SAVED");
+
+    		        employee.setEmployeeTypeId(
+    		                1L);
+
+    		        employee.setEmployeeStatusId(
+    		                1L);
+
+    		        employee.setSalutationId(
+    		                salutationId);
+
+    		        employee.setSexId(
+    		                "MALE".equalsIgnoreCase(gender)
+    		                        ? 1L
+    		                        : 2L);
+
+    		        if (dob != null) {
+
+    		            employee.setDob(
+    		                    java.sql.Date.valueOf(dob));
+
+    		            employee.setRetirementDate(
+    		                    java.sql.Date.valueOf(
+    		                            dob.plusYears(60)));
+    		        }
+    		        
+                    employee.setEhrmsCode(ehrmsCode);
+                    
+                    employee.setOfficeCode(officeAssignedCode);
+
+    		        System.out.println(
+    		                "Before Employee Save");
+
+    		        employeeRepository
+    		                .saveAndFlush(employee);
+
+    		        System.out.println(
+    		                "After Employee Save");
+
+    		        System.out.println(
+    		                "Migration Successful : "
+    		                        + employeeName);
+    		        
+                    Long historyId =
+                            employeeServiceHistoryRepository
+                                    .getNextServiceHistorySequence();
+
+                    EmployeeServiceHistory history =
+                            new EmployeeServiceHistory();
+
+                    history.setId(historyId);
+
+                    history.setEmployeeId(employeeId);
+
+                    history.setNewDesignationId(
+                    		designationId);
+
+
+                    history.setToOrgUnitId(
+                            ouId);
+
+//                    if (joiningDate != null) {
+//
+                        history.setJoiningDate(
+                                java.sql.Date.valueOf(
+                                        joiningDate));
+//                    }
+
+                    employeeServiceHistoryRepository
+                            .save(history);
+
+                    // =========================================
+                    // SAVE AUGTX_WFO
+                    // =========================================
+
+                    AugtxWfo wfo =
+                            new AugtxWfo();
+
+                    wfo.setWfoId(uniqueWfoId);
+
+                    wfo.setGroupId("GSIGROUP");
+
+                    wfo.setProcessId("NEWSERVICEBOOK");
+
+                    wfo.setProcessVersion(1);
+
+                    wfo.setBoDefnId("NEWSERVICEBOOKBO");
+
+                    wfo.setBoVersion(1);
+
+                    wfo.setStateName("Approved");
+
+                    wfo.setActivityStatus("UNCLAIMED");
+
+                    wfo.setActivityId("SAVE");
+
+                    wfo.setActivityName("Save");
+
+                    wfo.setCreatedBy("ADMIN");
+
+                    wfo.setIsClosed("N");
+
+                    wfo.setCreationTime(new Date());
+
+                    wfo.setStateId("APPROVED");
+
+                    augtxWfoRepository.save(wfo);
+
+                    // =========================================
+                    // SAVE TT_HRMS_SBOOK
+                    // =========================================
+
+                    HRMSSBOOK sbook =
+                            new HRMSSBOOK();
+
+                    sbook.setWfoid(uniqueWfoId);
+
+                    sbook.setEmployeeId(employeeId);
+
+                    sbook.setNewJoiningId(uniqueNjId);
+
+                    sbook.setJustification(
+                            "DATA MIGRATION");
+
+                    hrmssbookRepository.save(sbook);
+
+                    // =========================================
+                    // SAVE NJOIN
+                    // =========================================
+
+                    HRMSNJOIN njoin =
+                            new HRMSNJOIN();
+
+                    njoin.setWfoId(uniqueNjId);
+
+                    hrmsnjoinRepository.save(njoin);
+
+                    // =========================================
+                    // SAVE AUGMS_USER
+                    // =========================================
+
+                    AugumentUser user =
+                            new AugumentUser();
+
+                    user.setUserId(employeeId);
+
+                    user.setUserPassword(password);
+
+                    user.setAliasName(employeeName);
+
+                    user.setIsActive("Y");
+
+                    user.setUserHandle("ADMIN");
+
+                    user.setCategoryId("EMPLOYEE");
+
+                    user.setOuId(ouId);
+
+                    user.setSysObject("N");
+
+                    user.setCostPerHour(12.3);
+
+                    user.setUsrBrkStatus("N");
+
+                    user.setUserStatus("ACTIVE");
+
+                    user.setStateId("SAVED");
+
+                    user.setCreatedBy("ADMIN");
+
+                    user.setCreatedOn(new Date());
+
+                    user.setEmailId(email);
+
+                    augumentUserRepository.save(user);
+
+                    System.out.println(
+                            "Employee Migrated Successfully : "
+                                    + employeeName);
+                
+    		        
+
+    		    } catch (Exception ex) {
+
+    		        System.err.println(
+    		                "FAILED ROW : "
+    		                        + (i + 1));
+
+    		        ex.printStackTrace();
+
+    		        Throwable root = ex;
+
+    		        while (root.getCause() != null) {
+    		            root = root.getCause();
+    		        }
+
+    		        System.err.println(
+    		                "ROOT CAUSE : "
+    		                        + root.getMessage());
+
+    		        throw ex;
+    		    }
+    		}
+    		
+
+    		} catch (Exception e) {
+
+    		
+    		e.printStackTrace();
+
+    		throw new RuntimeException(
+    		        "Error while processing excel",
+    		        e);
+    	
+
+    		}
+
+    }
+    
+    private LocalDate parseDob(String dobString) {
+
+        if (dobString == null || dobString.trim().isEmpty()) {
+            return null;
+        }
+
+        dobString = dobString.trim();
+
+        try {
+            return LocalDate.parse(
+                    dobString,
+                    DateTimeFormatter.ofPattern("dd-MM-yyyy"));
+        } catch (Exception ignored) {}
+
+        try {
+            return LocalDate.parse(
+                    dobString,
+                    DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+        } catch (Exception ignored) {}
+
+        try {
+            return LocalDate.parse(
+                    dobString,
+                    DateTimeFormatter.ofPattern("dd/MM/yy"));
+        } catch (Exception ignored) {}
+
+        try {
+            return LocalDateTime.parse(
+                    dobString,
+                    DateTimeFormatter.ofPattern(
+                            "yyyy-MM-dd HH:mm:ss"))
+                    .toLocalDate();
+        } catch (Exception ignored) {}
+
+        throw new RuntimeException(
+                "Unsupported DOB Format : " + dobString);
+    }
+    private String getCellValue3(Cell cell) {
+
+        if (cell == null) {
+            return "";
+        }
+
+        switch (cell.getCellType()) {
+
+            case STRING:
+                return cell.getStringCellValue().trim();
+
+            case NUMERIC:
+
+                if (DateUtil.isCellDateFormatted(cell)) {
+
+                    return new SimpleDateFormat("dd-MM-yyyy")
+                            .format(cell.getDateCellValue());
+                }
+
+                return String.valueOf(
+                        (long) cell.getNumericCellValue());
+
+            case BOOLEAN:
+                return String.valueOf(
+                        cell.getBooleanCellValue());
+
+            default:
+                return "";
+        }
+    }
+
+    
 }
 
 

@@ -17,10 +17,16 @@ public interface EmployeeRepository extends JpaRepository<EmployeeBio,String>{
 		            WHEN NVL(MAX(TO_NUMBER(EMPLOYEEID)), 0) < 9999 THEN 10000
 		            ELSE NVL(MAX(TO_NUMBER(EMPLOYEEID)), 0) + 1
 		        END AS NEXT_EMP_ID
-		    FROM AUGMENT.AUGMS_EMPLOYEE_MISSING
+		    FROM AUGMENT.AUGMS_EMPLOYEE_940
 		    WHERE REGEXP_LIKE(EMPLOYEEID, '^[0-9]+$')
 		    """, nativeQuery = true)
 		Long findNextEmployeeId();
+	
+	
+    @Query(value =
+            "SELECT SEQEMP.NEXTVAL FROM DUAL",
+            nativeQuery = true)
+    Long getNextEmployeeSequence();
 
 	
   //  Optional<EmployeeBio> findByEmpCode(String empCode);

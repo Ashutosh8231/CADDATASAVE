@@ -4,7 +4,7 @@ import jakarta.persistence.*;
 import java.util.Date;
 
 @Entity
-@Table(name = "TL_HRMS_SBOOK_EMP_SRVC_HISTORY_MISSING", schema = "DEV_EGOV")
+@Table(name = "TL_HRMS_SBOOK_EMP_SRVC_HISTORY_940", schema = "DEV_EGOV")
 public class EmployeeServiceHistory {
 
     @Id

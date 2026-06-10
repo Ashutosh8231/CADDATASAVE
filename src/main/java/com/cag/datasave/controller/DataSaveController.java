@@ -38,7 +38,33 @@ public class DataSaveController {
                     .body("Error while parsing and saving data: " + e.getMessage());
         }
     }
+    @PostMapping("/parseAndSaveExcelEmp100")
+    public ResponseEntity<String> saveAndParseTheExcel( @RequestParam("file") MultipartFile json) {
+        try {
+        	System.out.println("Inside parse and save data");
+        	System.out.println("data we are getting" + json);
+            employeeProfileService.parseExcelAndSaveEmployeeData(json);
+            return ResponseEntity.ok("Employee data parsed and saved successfully.");
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body("Error while parsing and saving data: " + e.getMessage());
+        }
+    }
     
+    
+    @PostMapping("/parseAndSaveExcelEmp840")
+    public ResponseEntity<String> saveAndParseTheExcel840( @RequestParam("file") MultipartFile json) {
+        try {
+        	System.out.println("Inside parse and save data");
+        	System.out.println("data we are getting" + json);
+            employeeProfileService.uploadEmployeeExcel840(json);
+            return ResponseEntity.ok("Employee data parsed and saved successfully.");
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body("Error while parsing and saving data: " + e.getMessage());
+        }
+    }
+
 
 List<String> emailList = Arrays.asList("dhandaa.bng.pdac@cag.gov.in",
 "nigama.def@cag.gov.in",
@@ -642,6 +668,19 @@ public ResponseEntity<String> saveAndParseTheData1(@RequestBody JsonNode json) {
         }
     }
     
+    @PostMapping("/save-family-details-excel")
+    public ResponseEntity<String> parseAndSaveFamilyDetailsExcel(@RequestParam("file") MultipartFile json){
+    	try {
+        	System.out.println("Inside Parse and Save Pay Family Details");
+        	System.out.println("data we are getting " + json);
+            employeeProfileService.saveFamilyDetailsFromExcel(json);
+            return ResponseEntity.ok("Family Details data parsed and saved successfully.");
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body("Error while parsing and saving Family Details In User Table: " + e.getMessage());
+        }
+    }
+    
     @PostMapping("/extract-aadhar")
     public ResponseEntity<?> extractAadhar(@RequestBody Map<String, String> request) {
 
@@ -718,6 +757,30 @@ public ResponseEntity<String> saveAndParseTheData1(@RequestBody JsonNode json) {
         String response = employeeProfileService.saveProdEmail(file);
 
         return ResponseEntity.ok(response);
+    }
+    
+    @PostMapping("/save-pay-details-excel")
+    public ResponseEntity<String> parseAndSaveEmailEmployeePayDetailsExcel(@RequestParam("file") MultipartFile json){
+    	try {
+        	System.out.println("Inside Parse and Save Pay Details");
+        	System.out.println("data we are getting " + json);
+            employeeProfileService.savePayDetailsFromJsonOfEmployeeExel(json);
+            return ResponseEntity.ok("PayDetails data parsed and saved successfully.");
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body("Error while parsing and saving PayDetails In User Table: " + e.getMessage());
+        }
+    }
+    
+    @PostMapping("/generate-update-queries")
+    public ResponseEntity<String> generateUpdateQueries(
+            @RequestParam("file") MultipartFile file) {
+
+        List<String> queries =
+        		employeeProfileService.generateUpdateQueries(file);
+
+        return ResponseEntity.ok(
+                String.join("\n", queries));
     }
 
 }

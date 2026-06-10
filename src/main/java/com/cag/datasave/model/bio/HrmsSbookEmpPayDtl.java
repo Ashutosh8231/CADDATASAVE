@@ -5,11 +5,11 @@ import jakarta.persistence.*;
 import java.util.Date;
 
 @Entity
-@Table(name = "TL_HRMS_SBOOK_EMP_PAY_DTL_MISSING", schema = "DEV_EGOV")
+@Table(name = "TL_HRMS_SBOOK_EMP_PAY_DTL", schema = "DEV_EGOV")
 public class HrmsSbookEmpPayDtl {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+   // @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "SEPD_ID")
     private Long id;
 
@@ -67,7 +67,7 @@ public class HrmsSbookEmpPayDtl {
     private String pfNumber;
 
     @Column(name = "SEPD_PAY_LEVEL")
-    private Integer payLevel;
+    private Long payLevel;
 
     @Temporal(TemporalType.DATE)
     @Column(name = "SEPD_FROM_DATE")
@@ -240,11 +240,11 @@ public class HrmsSbookEmpPayDtl {
         this.pfNumber = pfNumber;
     }
 
-    public Integer getPayLevel() {
+    public Long getPayLevel() {
         return payLevel;
     }
 
-    public void setPayLevel(Integer payLevel) {
+    public void setPayLevel(Long payLevel) {
         this.payLevel = payLevel;
     }
 

@@ -6,7 +6,7 @@ import jakarta.persistence.*;
 import java.util.Date;
 
 @Entity
-@Table(name = "AUGMS_EMPLOYEE_MISSING", schema = "AUGMENT")
+@Table(name = "AUGMS_EMPLOYEE_940", schema = "AUGMENT")
 public class EmployeeBio {
 
     @Id
@@ -232,6 +232,152 @@ public class EmployeeBio {
     
     @Column(name = "EMP_CODE", length = 100)
     private String empCode;
+    
+    @Column(name = "USER_FIRST_LOGIN", length = 50)
+    private String userFirstLogin;
+
+    @Column(name = "DISABILITY_TYPE", length = 255)
+    private String disabilityType;
+
+    @Temporal(TemporalType.DATE)
+    @Column(name = "NEJ_ISSUE_APPOINTMENT_DATE")
+    private Date nejIssueAppointmentDate;
+
+    @Column(name = "HEIGHT_F", length = 100)
+    private String heightF;
+
+    @Column(name = "HEIGHT_IN", length = 100)
+    private String heightIn;
+
+    @Column(name = "EMP_MOBILENO", length = 100)
+    private String empMobileNo;
+
+    @Column(name = "MARITAL_STATUS", length = 50)
+    private String maritalStatus;
+
+    @Column(name = "EMP_ALTERNATENO", length = 100)
+    private String empAlternateNo;
+
+    @Column(name = "EHRMS_CODE", length = 250)
+    private String ehrmsCode;
+
+    @Column(name = "OFFICE_CODE", length = 250)
+    private String officeCode;
+
+    @Column(name = "VERIFY_BY_ORGANIZATION", length = 50)
+    private String verifyByOrganization;
+
+    @Column(name = "VERIFY_BY_EMPLOYEE", length = 50)
+    private String verifyByEmployee;
+
+    @Column(name = "OTHER_MOTHER_TONGUE", length = 255)
+    private String otherMotherTongue;
+    
+    
+
+	public String getUserFirstLogin() {
+		return userFirstLogin;
+	}
+
+	public void setUserFirstLogin(String userFirstLogin) {
+		this.userFirstLogin = userFirstLogin;
+	}
+
+	public String getDisabilityType() {
+		return disabilityType;
+	}
+
+	public void setDisabilityType(String disabilityType) {
+		this.disabilityType = disabilityType;
+	}
+
+	public Date getNejIssueAppointmentDate() {
+		return nejIssueAppointmentDate;
+	}
+
+	public void setNejIssueAppointmentDate(Date nejIssueAppointmentDate) {
+		this.nejIssueAppointmentDate = nejIssueAppointmentDate;
+	}
+
+	public String getHeightF() {
+		return heightF;
+	}
+
+	public void setHeightF(String heightF) {
+		this.heightF = heightF;
+	}
+
+	public String getHeightIn() {
+		return heightIn;
+	}
+
+	public void setHeightIn(String heightIn) {
+		this.heightIn = heightIn;
+	}
+
+	public String getEmpMobileNo() {
+		return empMobileNo;
+	}
+
+	public void setEmpMobileNo(String empMobileNo) {
+		this.empMobileNo = empMobileNo;
+	}
+
+	public String getMaritalStatus() {
+		return maritalStatus;
+	}
+
+	public void setMaritalStatus(String maritalStatus) {
+		this.maritalStatus = maritalStatus;
+	}
+
+	public String getEmpAlternateNo() {
+		return empAlternateNo;
+	}
+
+	public void setEmpAlternateNo(String empAlternateNo) {
+		this.empAlternateNo = empAlternateNo;
+	}
+
+	public String getEhrmsCode() {
+		return ehrmsCode;
+	}
+
+	public void setEhrmsCode(String ehrmsCode) {
+		this.ehrmsCode = ehrmsCode;
+	}
+
+	public String getOfficeCode() {
+		return officeCode;
+	}
+
+	public void setOfficeCode(String officeCode) {
+		this.officeCode = officeCode;
+	}
+
+	public String getVerifyByOrganization() {
+		return verifyByOrganization;
+	}
+
+	public void setVerifyByOrganization(String verifyByOrganization) {
+		this.verifyByOrganization = verifyByOrganization;
+	}
+
+	public String getVerifyByEmployee() {
+		return verifyByEmployee;
+	}
+
+	public void setVerifyByEmployee(String verifyByEmployee) {
+		this.verifyByEmployee = verifyByEmployee;
+	}
+
+	public String getOtherMotherTongue() {
+		return otherMotherTongue;
+	}
+
+	public void setOtherMotherTongue(String otherMotherTongue) {
+		this.otherMotherTongue = otherMotherTongue;
+	}
 
 	public String getEmployeeId() {
 		return employeeId;

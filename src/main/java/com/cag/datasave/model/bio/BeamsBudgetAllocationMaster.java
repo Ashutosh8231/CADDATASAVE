@@ -6,7 +6,6 @@ import jakarta.persistence.*;
 
 @Entity
 @Table(name = "Beams_budget_allocation", schema = "DEV_EGOV")
-@IdClass(BeamsBudgetAllocationPK.class)
 public class BeamsBudgetAllocationMaster {
     @Id
     @Column(name = "finyear")

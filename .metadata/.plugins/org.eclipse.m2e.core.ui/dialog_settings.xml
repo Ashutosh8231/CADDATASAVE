@@ -2,6 +2,7 @@
 <section name="Workbench">
 	<section name="MavenProjectImportWizardPage">
 		<list key="rootDirectory">
+			<item value="/Users/ashutoshsinha/CAG_DATASAVE"/>
 			<item value="/Users/ashutoshsinha/CAG_DATA_SAVE"/>
 		</list>
 		<list key="projectNameTemplate">

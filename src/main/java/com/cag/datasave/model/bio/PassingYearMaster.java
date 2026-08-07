@@ -10,7 +10,7 @@ import jakarta.persistence.Temporal;
 import jakarta.persistence.TemporalType;
 
 @Entity
-@Table(name = "TM_HRMS_PASSING_YEAR", schema = "DEV_EGOV")
+@Table(name = "TM_HRMS_PASSING_YEAR", schema = "DEV_EGOV_DATA")
 public class PassingYearMaster {
 	    @Id
 	    @Column(name = "PASSINGYEAR_ID")

@@ -4,7 +4,7 @@ package com.cag.datasave.model.bio;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "TM_HRMS_PAY_LEVEL", schema = "DEV_EGOV")
+@Table(name = "TM_HRMS_PAY_LEVEL", schema = "DEV_EGOV_DATA")
 public class HrmsPayLevel {
 
     @Id

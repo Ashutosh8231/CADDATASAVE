@@ -2,7 +2,7 @@ package com.cag.datasave.model.bio;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "TT_HRMS_SBOOK_940", schema = "DEV_EGOV")
+@Table(name = "TT_HRMS_SBOOK_3300", schema = "DEV_EGOV_DATA")
 public class HRMSSBOOK {
 
     @Id

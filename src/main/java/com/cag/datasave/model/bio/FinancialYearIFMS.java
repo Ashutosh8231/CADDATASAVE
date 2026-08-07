@@ -5,7 +5,7 @@ import java.util.Date;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "TM_IFMS_FINANCIAL_YEAR", schema = "DEV_EGOV")
+@Table(name = "TM_IFMS_FINANCIAL_YEAR", schema = "DEV_EGOV_DATA")
 public class FinancialYearIFMS {
     @Id
     @Column(name = "FIN_ID")

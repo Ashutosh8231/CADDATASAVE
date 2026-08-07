@@ -5,7 +5,7 @@ import jakarta.persistence.*;
 
 
 @Entity
-@Table(name = "TM_HRMS_DISTRICT", schema = "DEV_EGOV")
+@Table(name = "TM_HRMS_DISTRICT", schema = "DEV_EGOV_DATA")
 public class DistrictMaster {
 
     @Id

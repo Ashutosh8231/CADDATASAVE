@@ -6,7 +6,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 @Entity
-@Table(name = "TT_HRMS_TRAINING_MISSING", schema = "DEV_EGOV")
+@Table(name = "TT_HRMS_TRAINING_MISSING", schema = "DEV_EGOV_DATA")
 public class TrainingBio {
 
     @Id

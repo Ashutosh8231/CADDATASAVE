@@ -5,7 +5,7 @@ import java.util.Date;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "TM_HRMS_EXPERIENCE_SECTOR", schema = "DEV_EGOV")
+@Table(name = "TM_HRMS_EXPERIENCE_SECTOR", schema = "DEV_EGOV_DATA")
 public class ExperienceSectorMaster {
     @Id
     @Column(name = "EXPSEC_ID")

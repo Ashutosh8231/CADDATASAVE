@@ -14,7 +14,7 @@ public interface ClaimMedicalHospitalRepository extends JpaRepository<ClaimMedic
 	                WHEN NVL(MAX(HOSPITAL_ID), 0) < 2615 THEN 2615
 	                ELSE NVL(MAX(HOSPITAL_ID), 0) + 1
 	            END AS NEXT_HOSPITAL_ID
-	        FROM DEV_EGOV.TM_CLAIM_MEDICAL_HOSPITAL
+	        FROM DEV_EGOV_DATA.TM_CLAIM_MEDICAL_HOSPITAL
 	        """, nativeQuery = true)
 	Long findNextHospitalId();
 }

@@ -5,7 +5,7 @@ import jakarta.persistence.*;
 import java.util.Date;
 
 @Entity
-@Table(name = "AUGMS_DDO_DATA_MAPPING", schema = "AUGMENT")
+@Table(name = "AUGMS_DDO_DATA_MAPPING", schema = "AUGMENT_DATA")
 public class AugumsDDOMapping {
 
     @Id

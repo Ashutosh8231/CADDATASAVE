@@ -12,7 +12,7 @@ import com.cag.datasave.model.bio.BeamsBudgetAllocationMaster;
 public interface BeamsBudgetAllocationRepository
         extends JpaRepository<
                 BeamsBudgetAllocationMaster,
-                BeamsBudgetAllocationId> {
+                Long> {
 
     List<BeamsBudgetAllocationMaster>
     findByFinyear(String finyear);

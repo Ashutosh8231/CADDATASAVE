@@ -5,7 +5,7 @@ import java.util.Date;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "AUGMS_LOCATION_NEW", schema = "AUGMENT")
+@Table(name = "AUGMS_LOCATION_NEW", schema = "AUGMENT_DATA")
 public class Location {
 
     @Id

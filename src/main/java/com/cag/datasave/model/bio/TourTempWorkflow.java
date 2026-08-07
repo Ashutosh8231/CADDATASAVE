@@ -3,7 +3,7 @@ package com.cag.datasave.model.bio;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "TOUR_TEMP_WORKFLOW_2", schema = "DEV_EGOV")
+@Table(name = "TOUR_TEMP_WORKFLOW_2", schema = "DEV_EGOV_DATA")
 public class TourTempWorkflow {
 
     @Id

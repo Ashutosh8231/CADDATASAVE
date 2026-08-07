@@ -4,7 +4,7 @@ import java.util.Date;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "TM_HRMS_BLOOD_GROUP", schema = "DEV_EGOV")
+@Table(name = "TM_HRMS_BLOOD_GROUP", schema = "DEV_EGOV_DATA")
 public class BloodGroupMaster {
 
     @Id

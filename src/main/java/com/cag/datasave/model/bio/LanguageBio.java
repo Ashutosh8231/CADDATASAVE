@@ -3,7 +3,7 @@ import jakarta.persistence.*;
 import java.util.Date;
 
 @Entity
-@Table(name = "TL_HRMS_LANGUAGE_MISSING", schema = "DEV_EGOV")
+@Table(name = "TL_HRMS_LANGUAGE_MISSING", schema = "DEV_EGOV_DATA")
 public class LanguageBio {
 
     @Id

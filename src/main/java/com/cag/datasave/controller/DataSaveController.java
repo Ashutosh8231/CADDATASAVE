@@ -1,5 +1,6 @@
 package com.cag.datasave.controller;
 
+import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -52,12 +53,12 @@ public class DataSaveController {
     }
     
     
-    @PostMapping("/parseAndSaveExcelEmp840")
+    @PostMapping("/parseAndSaveExcelEmp3300")
     public ResponseEntity<String> saveAndParseTheExcel840( @RequestParam("file") MultipartFile json) {
         try {
         	System.out.println("Inside parse and save data");
         	System.out.println("data we are getting" + json);
-            employeeProfileService.uploadEmployeeExcel840(json);
+            employeeProfileService.uploadEmployeeExcel3300(json);
             return ResponseEntity.ok("Employee data parsed and saved successfully.");
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -764,7 +765,7 @@ public ResponseEntity<String> saveAndParseTheData1(@RequestBody JsonNode json) {
     	try {
         	System.out.println("Inside Parse and Save Pay Details");
         	System.out.println("data we are getting " + json);
-            employeeProfileService.savePayDetailsFromJsonOfEmployeeExel(json);
+            employeeProfileService.saveBranchBudgetAllocationFromExcel(json);
             return ResponseEntity.ok("PayDetails data parsed and saved successfully.");
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -782,5 +783,432 @@ public ResponseEntity<String> saveAndParseTheData1(@RequestBody JsonNode json) {
         return ResponseEntity.ok(
                 String.join("\n", queries));
     }
+    
+    @PostMapping("/upload/beams")
+    public ResponseEntity<String> uploadExcelBeams(
+            @RequestParam("file") MultipartFile file) {
 
+        try {
+        	employeeProfileService.uploadExcelBeams(file);
+            return ResponseEntity.ok("Data uploaded successfully");
+        } catch (Exception e) {
+            return ResponseEntity.badRequest()
+                    .body(e.getMessage());
+        }
+    }
+    
+    
+    
+    @PostMapping("/migrate-ifms-data")
+    public ResponseEntity<String> migrateBudgetData() {
+
+        try {
+
+            employeeProfileService.migrateBudgetData();
+
+            return ResponseEntity.ok(
+                    "Budget data migrated successfully.");
+
+        } catch (Exception e) {
+
+            return ResponseEntity
+                    .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body("Migration failed : "
+                            + e.getMessage());
+        }
+    }
+    
+    @PostMapping("/update-dob-excel")
+    public ResponseEntity<String> updateDobExcel(
+            @RequestParam("file") MultipartFile file) {
+
+    	employeeProfileService.uploadEmployeeDataExcel3300(file);
+
+        return ResponseEntity.ok(
+                "DOB update completed successfully");
+    }
+    
+    @PostMapping("/upload-beams-expenditure")
+    public ResponseEntity<String> uploadExcelBeamsExpenditure(
+            @RequestParam("file") MultipartFile file) {
+
+    	employeeProfileService.uploadExcelBeamsExpenditure(file);
+
+        return ResponseEntity.ok("Excel uploaded successfully.");
+    }
+    
+    @PostMapping("/migrate-expenditure-data")
+    public ResponseEntity<String> migrateExpenditureData() {
+
+        try {
+
+            employeeProfileService.migrateBeamsData();
+
+            return ResponseEntity.ok(
+                    "Budget data migrated successfully.");
+
+        } catch (Exception e) {
+
+            return ResponseEntity
+                    .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body("Migration failed : "
+                            + e.getMessage());
+        }
+    }
+    
+    @PostMapping("/upload/beams-be-demand")
+    public ResponseEntity<String> upload(@RequestParam("file") MultipartFile file)  {
+
+    	employeeProfileService.uploadExcelBeamsBeDemand(file);
+
+        return ResponseEntity.ok("Uploaded Successfully");
+    }
+    
+    
+    @PostMapping("/migrate-beams-be-demand")
+    public ResponseEntity<String> uploadBeamsBeDemand()  {
+
+        try {
+
+            employeeProfileService.migrateBeamsDemand();
+
+            return ResponseEntity.ok(
+                    "Budget data migrated successfully.");
+
+        } catch (Exception e) {
+
+            return ResponseEntity
+                    .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body("Migration failed : "
+                            + e.getMessage());
+        }
+    }
+    
+    @PostMapping("/migrate-wfo-security")
+    public ResponseEntity<String> uploadWfoSecurity()  {
+
+        try {
+
+            employeeProfileService.migrateWorkflow();
+
+            return ResponseEntity.ok(
+                    "Budget data migrated successfully.");
+
+        } catch (Exception e) {
+
+            return ResponseEntity
+                    .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body("Migration failed : "
+                            + e.getMessage());
+        }
+    }
+    
+    @PostMapping("/migrate-wfo-expenditure")
+    public ResponseEntity<String> uploadWfoExpenditure()  {
+
+        try {
+
+            employeeProfileService.migrateExpenditureWorkflow();
+
+            return ResponseEntity.ok(
+                    "Budget data migrated successfully.");
+
+        } catch (Exception e) {
+
+            return ResponseEntity
+                    .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body("Migration failed : "
+                            + e.getMessage());
+        }
+    }
+    
+    
+    @PostMapping("/migrate-wfo-budget-allocation")
+    public ResponseEntity<String> uploadWfoBudgetAllocation()  {
+
+        try {
+
+            employeeProfileService.migrateBudgetAllocationWorkflow1();
+
+            return ResponseEntity.ok(
+                    "Budget data migrated successfully.");
+
+        } catch (Exception e) {
+
+            return ResponseEntity
+                    .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body("Migration failed : "
+                            + e.getMessage());
+        }
+    }
+    
+    
+    
+    @PostMapping("/upload-branch-budget")
+    public ResponseEntity<String> uploadBranchBudgetAllocation(@RequestParam("file") MultipartFile file) throws IOException {
+
+    	employeeProfileService.saveBranchBudgetAllocationFromExcel(file);
+
+        return ResponseEntity.ok("Data uploaded successfully.");
+    }
+    
+    @PostMapping("/migrate-ifms-branch-data")
+    public ResponseEntity<String> migrateBranchBudgetData() {
+
+        try {
+
+            employeeProfileService.migrateBranchBudgetData();
+
+            return ResponseEntity.ok(
+                    "Budget Branch data migrated successfully.");
+
+        } catch (Exception e) {
+
+            return ResponseEntity
+                    .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body("Migration failed : "
+                            + e.getMessage());
+        }
+    }
+    
+    
+    
+    @PostMapping("/upload/beams-sanctions")
+    public ResponseEntity<String> uploadExcelBeamsSanctions(
+            @RequestParam("file") MultipartFile file) {
+
+        try {
+        	employeeProfileService.uploadExcelBeamsSanctions(file);
+            return ResponseEntity.ok("Data uploaded successfully");
+        } catch (Exception e) {
+            return ResponseEntity.badRequest()
+                    .body(e.getMessage());
+        }
+    }
+    
+    
+    @PostMapping("/migrate-non-pfms-data")
+    public ResponseEntity<String> migrateNonPFMSData() {
+
+        try {
+
+            employeeProfileService.migrateNonPfmsExpenditureData1();
+
+            return ResponseEntity.ok(
+                    "MON-PFMS data migrated successfully.");
+
+        } catch (Exception e) {
+
+            return ResponseEntity
+                    .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body("Migration failed : "
+                            + e.getMessage());
+        }
+    }
+    
+    
+    @PostMapping("/migrate-non-pfms-exp-wfo")
+    public ResponseEntity<String> uploadNONPFMSExpenditure()  {
+
+        try {
+
+            employeeProfileService.migrateExpenditureNonPfmsWorkflow();
+
+            return ResponseEntity.ok(
+                    "Budget data migrated successfully.");
+
+        } catch (Exception e) {
+
+            return ResponseEntity
+                    .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body("Migration failed : "
+                            + e.getMessage());
+        }
+    }
+    
+    
+    @PostMapping("/migrate-non-pfms-data-refund")
+    public ResponseEntity<String> migrateNonPFMSDataREFUNDINTIATIONPROCESS() {
+
+        try {
+
+            employeeProfileService.migrateNonPfmsExpenditureRefundInitiation();
+
+            return ResponseEntity.ok(
+                    "MON-PFMS Refund data migrated successfully.");
+
+        } catch (Exception e) {
+
+            return ResponseEntity
+                    .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body("Migration failed : "
+                            + e.getMessage());
+        }
+    }
+    
+    @PostMapping("/migrate-non-pfms-exp-wfo-refund")
+    public ResponseEntity<String> uploadNONPFMSExpenditurerefundwfo()  {
+
+        try {
+
+            employeeProfileService.migrateRefundInitiationWorkflow();
+
+            return ResponseEntity.ok(
+                    "Budget data migrated successfully.");
+
+        } catch (Exception e) {
+
+            return ResponseEntity
+                    .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body("Migration failed : "
+                            + e.getMessage());
+        }
+    }
+    
+    
+    
+    @PostMapping("/migrate-non-pfms-data-ESIBILL")
+    public ResponseEntity<String> migrateNonPFMSDataESIBILLPOCESS() {
+
+        try {
+
+            employeeProfileService.migrateNonPfmsExpenditureESIBILL();
+
+            return ResponseEntity.ok(
+                    "MON-PFMS Refund data migrated successfully.");
+
+        } catch (Exception e) {
+
+            return ResponseEntity
+                    .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body("Migration failed : "
+                            + e.getMessage());
+        }
+    }
+    
+    
+    @PostMapping("/migrate-non-pfms-exp-wfo-esibill")
+    public ResponseEntity<String> uploadNONPFMSExpenditurereesibillwfo()  {
+
+        try {
+
+            employeeProfileService.migrateESIBillWorkflow();
+
+            return ResponseEntity.ok(
+                    "Budget data migrated successfully.");
+
+        } catch (Exception e) {
+
+            return ResponseEntity
+                    .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body("Migration failed : "
+                            + e.getMessage());
+        }
+    }
+    
+    @PostMapping("/upload-beams-deduction")
+    public ResponseEntity<String> uploadBeamsDeduction(@RequestParam("file") MultipartFile file) {
+
+        try {
+            employeeProfileService.saveBeamsDeduction(file);
+            return ResponseEntity.ok("CSV Uploaded Successfully");
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
+    }
+    
+    @PostMapping("/upload-beneficial-payment")
+    public ResponseEntity<String> uploadBeneficialPayment(@RequestParam("file") MultipartFile file) {
+
+        try {
+        	employeeProfileService.migrateBeneficialyPayment(file);
+            return ResponseEntity.ok("Migration Completed Successfully");
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
+    }
+    
+    @PostMapping("/upload-beams-exp-refunds")
+    public ResponseEntity<String> uploadBeamsExpFunds(@RequestParam("file") MultipartFile file) {
+
+        try {
+        	employeeProfileService.migrateBeamsExpRefunds(file);
+            return ResponseEntity.ok("Migration Completed Successfully");
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
+    }
+    
+    @PostMapping("/migrate-pfms-data")
+    public ResponseEntity<String> migratePFMSData() {
+
+        try {
+
+            employeeProfileService.migrateExpPFMSWorkFlow();
+
+            return ResponseEntity.ok(
+                    "PFMS data migrated successfully.");
+
+        } catch (Exception e) {
+
+            return ResponseEntity
+                    .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body("Migration failed : "
+                            + e.getMessage());
+        }
+    }
+    
+    @PostMapping("/upload-beams-pfmsEsiData")
+    public ResponseEntity<String> uploadBeamsPfmsEsiData(@RequestParam("file") MultipartFile file) {
+
+        try {
+        	employeeProfileService.migratePfmsEisData(file);
+            return ResponseEntity.ok("Migration Completed Successfully");
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
+    }
+    
+    
+    @PostMapping("/upload-beams-pfmsGemsData")
+    public ResponseEntity<String> uploadBeamsPfmsGemsData(@RequestParam("file") MultipartFile file) {
+
+        try {
+        	employeeProfileService.migratePfmsGemsData(file);
+            return ResponseEntity.ok("Migration Completed Successfully");
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
+    }
+    
+    
+    
+    @PostMapping("/upload-beams-budget-additional")
+    public ResponseEntity<String> uploadBeamsBudgetAdditional(@RequestParam("file") MultipartFile file) {
+
+        try {
+        	employeeProfileService.migrateBeamsBudgetAdditional(file);
+            return ResponseEntity.ok("Migration Completed Successfully");
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
+    }
+    
+    @PostMapping("/upload-branch-budget-additional")
+    public ResponseEntity<String> uploadBranchBudgetAdditional(@RequestParam("file") MultipartFile file) {
+
+        try {
+        	employeeProfileService.migrateBranchBudgetAdditional(file);
+            return ResponseEntity.ok("Migration Completed Successfully");
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
+    }
 }

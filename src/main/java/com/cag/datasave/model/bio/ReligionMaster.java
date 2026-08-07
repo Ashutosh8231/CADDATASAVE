@@ -10,7 +10,7 @@ import jakarta.persistence.Temporal;
 import jakarta.persistence.TemporalType;
 
 @Entity
-@Table(name = "TM_HRMS_RELIGION_DATA", schema = "DEV_EGOV")
+@Table(name = "TM_HRMS_RELIGION_DATA", schema = "DEV_EGOV_DATA")
 public class ReligionMaster {
 
     @Id

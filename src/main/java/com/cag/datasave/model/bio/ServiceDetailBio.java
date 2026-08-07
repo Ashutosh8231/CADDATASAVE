@@ -5,7 +5,7 @@ import jakarta.persistence.*;
 import java.util.Date;
 
 @Entity
-@Table(name = "TL_HRMS_SERVICE_DETAIL_MISSING", schema = "DEV_EGOV")
+@Table(name = "TL_HRMS_SERVICE_DETAIL_MISSING", schema = "DEV_EGOV_DATA")
 public class ServiceDetailBio {
 
     @Id

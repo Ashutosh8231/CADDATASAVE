@@ -5,7 +5,7 @@ import java.util.Date;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "TT_IFMS_BUDGET_ALLOCATION", schema = "DEV_EGOV")
+@Table(name = "TT_IFMS_BUDGET_ALLOCATION_BR", schema = "DEV_EGOV_DATA")
 public class IFMSBudgetAllocation {
     @Id
     @Column(name = "WFOID")
@@ -73,6 +73,9 @@ public class IFMSBudgetAllocation {
 
     @Column(name = "FIELD_WFOID")
     private String fieldWfoId;
+    
+    @Column(name = "IS_BRANCH")
+    private String isBranch;
 
 	public String getWfoId() {
 		return wfoId;
@@ -242,6 +245,15 @@ public class IFMSBudgetAllocation {
 	public void setFieldWfoId(String fieldWfoId) {
 		this.fieldWfoId = fieldWfoId;
 	}
+
+	public String getIsBranch() {
+		return isBranch;
+	}
+
+	public void setIsBranch(String isBranch) {
+		this.isBranch = isBranch;
+	}
     
+	
     
 }

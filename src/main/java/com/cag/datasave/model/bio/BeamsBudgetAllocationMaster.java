@@ -5,69 +5,59 @@ import java.math.BigDecimal;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "Beams_budget_allocation", schema = "DEV_EGOV")
+@Table(name = "Beams_budget_allocation", schema = "DEV_EGOV_DATA")
 public class BeamsBudgetAllocationMaster {
-	@Id
-	@Column(name = "finyear", length = 4)
+	
+    @Id
+    @Column(name = "id")
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+	@Column(name = "finyear", length = 10)
 	private String finyear;
 
-	@Id
 	@Column(name = "section_code", length = 10)
 	private String sectionCode;
 
-	@Id
 	@Column(name = "grant_no", length = 10)
 	private String grantNo;
 
-	@Id
 	@Column(name = "majorhd_code", length = 10)
 	private String majorhdCode;
 
-	@Id
 	@Column(name = "submajorhd_code", length = 10)
 	private String submajorhdCode;
 
-	@Id
 	@Column(name = "minorhd_code", length = 10)
 	private String minorhdCode;
 
-	@Id
 	@Column(name = "subhd_code", length = 10)
 	private String subhdCode;
 
-	@Id
 	@Column(name = "detailhd_code", length = 10)
 	private String detailhdCode;
 
-	@Id
 	@Column(name = "budget_cat", length = 5)
 	private String budgetCat;
 
-	@Id
 	@Column(name = "ddo_code", length = 20)
 	private String ddoCode;
 
-	@Id
 	@Column(name = "group_id", length = 20)
 	private String groupId;
 
-	@Id
 	@Column(name = "budget_type", length = 5)
 	private String budgetType;
 
-	@Id
 	@Column(name = "obj_code", length = 10)
 	private String objCode;
 
-	@Id
 	@Column(name = "subobj_code", length = 10)
 	private String subobjCode;
 
-	@Id
 	@Column(name = "sub_subobj_code", length = 10)
 	private String subSubobjCode;
 
-	@Id
 	@Column(name = "allotted_id", length = 20)
 	private String allottedId;
 

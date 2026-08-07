@@ -3,10 +3,11 @@ package com.cag.datasave.model.bio;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "TL_IFMS_ALLOCATION_DETAIL", schema = "DEV_EGOV")
+@Table(name = "TL_IFMS_ALLOCATION_DETAIL_BR", schema = "DEV_EGOV_DATA")
 public class IFMSAllocationDetail {
     @Id
     @Column(name = "ALLD_ID")
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long alldId;
 
     @Column(name = "WFOID")

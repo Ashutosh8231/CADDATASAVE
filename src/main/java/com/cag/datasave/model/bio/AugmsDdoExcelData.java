@@ -3,7 +3,7 @@ package com.cag.datasave.model.bio;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "TM_DDO_EXCEL", schema = "AUGMENT")
+@Table(name = "TM_DDO_EXCEL", schema = "AUGMENT_DATA")
 public class AugmsDdoExcelData {
 
     @Id

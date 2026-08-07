@@ -3,7 +3,7 @@ package com.cag.datasave.model.bio;
 import jakarta.persistence.*;
 import java.util.Date;
 @Entity
-@Table(name = "AUGTX_WFO_940", schema = "AUGMENT")
+@Table(name = "AUGTX_WFO_28_07_2026", schema = "AUGMENT_DATA")
 public class AugtxWfo {
 
     @Id

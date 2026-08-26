@@ -6,58 +6,57 @@ import java.util.Date;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "Beneficialy_Payment",schema = "DEV_EGOV_DATA")
+@Table(name = "Beneficialy_Payment_2324",schema = "DEV_EGOV_DATA")
 public class BeneficialyPayment {
 
     @Id
-    @Column(name = "ID")
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Integer id;	
+    private Long id;
 
-	@Column(name = "PFMSUniqCode")
+    @Column(name = "PFMSUniqCode", length = 100)
     private String pfmsUniqCode;
 
-    @Column(name = "Bank_Account_No")
+    @Column(name = "Bank_Account_No", length = 50)
     private String bankAccountNo;
 
-    @Column(name = "IFSC_Code")
+    @Column(name = "IFSC_Code", length = 40)
     private String ifscCode;
 
-    @Column(name = "Gross_Amount")
+    @Column(name = "Gross_Amount", precision = 18, scale = 2)
     private BigDecimal grossAmount;
 
-    @Column(name = "Net_Amount")
+    @Column(name = "Net_Amount", precision = 18, scale = 2)
     private BigDecimal netAmount;
 
     @Column(name = "BemsID")
-    private Integer bemsID;
+    private Integer bemsId;
 
-    @Column(name = "Remarks")
+    @Column(name = "Remarks", length = 500)
     private String remarks;
 
-    @Column(name = "BankTransactionID")
-    private String bankTransactionID;
+    @Column(name = "BankTransactionID", length = 100)
+    private String bankTransactionId;
 
-    @Column(name = "ChequeNumber")
+    @Column(name = "ChequeNumber", length = 50)
     private String chequeNumber;
 
     @Temporal(TemporalType.TIMESTAMP)
     @Column(name = "ChequeDate")
     private Date chequeDate;
 
-    @Column(name = "Gross_Amount_I")
+    @Column(name = "Gross_Amount_I", precision = 18, scale = 2)
     private BigDecimal grossAmountI;
 
-    @Column(name = "Net_Amount_I")
+    @Column(name = "Net_Amount_I", precision = 18, scale = 2)
     private BigDecimal netAmountI;
 
-    @Column(name = "Gross_Amount_C")
+    @Column(name = "Gross_Amount_C", precision = 18, scale = 2)
     private BigDecimal grossAmountC;
 
-    @Column(name = "Net_Amount_C")
+    @Column(name = "Net_Amount_C", precision = 18, scale = 2)
     private BigDecimal netAmountC;
 
-    @Column(name = "Update_By")
+    @Column(name = "Update_By", length = 100)
     private String updateBy;
 
     @Temporal(TemporalType.TIMESTAMP)
@@ -67,14 +66,22 @@ public class BeneficialyPayment {
     @Column(name = "Del_Mark")
     private Boolean delMark;
 
-    @Column(name = "Taxable_Amount")
+    @Column(name = "Taxable_Amount", precision = 18, scale = 2)
     private BigDecimal taxableAmount;
 
-    @Column(name = "Invoice_No")
+    @Column(name = "Invoice_No", length = 100)
     private String invoiceNo;
 
-    @Column(name = "TotDeductionAmount")
+    @Column(name = "TotDeductionAmount", precision = 18, scale = 2)
     private BigDecimal totDeductionAmount;
+
+	public Long getId() {
+		return id;
+	}
+
+	public void setId(Long id) {
+		this.id = id;
+	}
 
 	public String getPfmsUniqCode() {
 		return pfmsUniqCode;
@@ -116,12 +123,12 @@ public class BeneficialyPayment {
 		this.netAmount = netAmount;
 	}
 
-	public Integer getBemsID() {
-		return bemsID;
+	public Integer getBemsId() {
+		return bemsId;
 	}
 
-	public void setBemsID(Integer bemsID) {
-		this.bemsID = bemsID;
+	public void setBemsId(Integer bemsId) {
+		this.bemsId = bemsId;
 	}
 
 	public String getRemarks() {
@@ -132,12 +139,12 @@ public class BeneficialyPayment {
 		this.remarks = remarks;
 	}
 
-	public String getBankTransactionID() {
-		return bankTransactionID;
+	public String getBankTransactionId() {
+		return bankTransactionId;
 	}
 
-	public void setBankTransactionID(String bankTransactionID) {
-		this.bankTransactionID = bankTransactionID;
+	public void setBankTransactionId(String bankTransactionId) {
+		this.bankTransactionId = bankTransactionId;
 	}
 
 	public String getChequeNumber() {
@@ -235,6 +242,8 @@ public class BeneficialyPayment {
 	public void setTotDeductionAmount(BigDecimal totDeductionAmount) {
 		this.totDeductionAmount = totDeductionAmount;
 	}
+
+	
     
     
 }

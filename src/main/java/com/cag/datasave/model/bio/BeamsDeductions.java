@@ -6,7 +6,7 @@ import java.util.Date;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "Beams_Deductions_2425",schema = "DEV_EGOV_DATA")
+@Table(name = "Beams_Deductions_2324",schema = "DEV_EGOV_DATA")
 public class BeamsDeductions {
 
     @Id

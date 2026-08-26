@@ -8,7 +8,12 @@ import jakarta.persistence.*;
 @Entity
 @Table(name = "TL_IFMS_EXPENDITURE_BILL_DTL_2425", schema = "DEV_EGOV_DATA")
 public class TlIfmsExpenditureBillDtl {
-	    @Id
+	  
+        @Id
+        @GeneratedValue(strategy = GenerationType.IDENTITY)
+        @Column(name = "ID")
+        private Long id;
+	
 	    @Column(name = "EXPENDITURE_ID")
 	    private Long expenditureId;
 
@@ -111,7 +116,7 @@ public class TlIfmsExpenditureBillDtl {
 	    @Column(name = "SUBMAJORHD_CODE")
 	    private String submajorhdCode;
 
-	    @Column(name = "IFSC_CODE")
+	    @Column(name = "IFSC_CODE",length = 50)
 	    private String ifscCode;
 
 	    @Column(name = "BANK_NAME")

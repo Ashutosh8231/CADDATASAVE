@@ -1,6 +1,8 @@
 package com.cag.datasave.service;
 
 import java.io.BufferedReader;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -19,8 +21,10 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Calendar;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
@@ -47,8 +51,13 @@ import com.alibaba.excel.context.AnalysisContext;
 import com.alibaba.excel.event.AnalysisEventListener;
 import com.cag.datasave.DemoApplication;
 import com.cag.datasave.controller.DataSaveController;
+import com.cag.datasave.model.AllocationMatchKey;
+import com.cag.datasave.model.NonPfmsEisBillProjection;
+import com.cag.datasave.model.NonPfmsEisGroupKey;
 import com.cag.datasave.model.NonPfmsEsiBillProjection;
 import com.cag.datasave.model.NonPfmsGroupKey;
+import com.cag.datasave.model.PfmsExpenditureProjection;
+import com.cag.datasave.model.PfmsGroupKey;
 import com.cag.datasave.model.bio.*;
 import com.cag.datasave.repository.*;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -57,6 +66,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.NoResultException;
 import jakarta.persistence.PersistenceContext;
 import jakarta.transaction.Transactional;
 import org.apache.poi.ss.usermodel.Workbook;
@@ -5926,7 +5936,7 @@ public void migrateBudgetData() {
             budget.setAlloReferenceNo(generateReferenceNo(financialYear));
             budget.setAllocReqCount(1L);
             budget.setAlloOuIdParent(beam.getDdoCode());
-
+            budget.setAlloGroupCode(beam.getGroupId());
             budgetRepo.save(budget);
 
             IFMSAllocationDetail detail = new IFMSAllocationDetail();
@@ -5935,6 +5945,7 @@ public void migrateBudgetData() {
             detail.setAlloObjCode(beam.getObjCode());
             detail.setAlloSubObjCode(beam.getSubobjCode());
             detail.setAlloSubSubObjCode(beam.getSubSubobjCode());
+            
 
             if (beam.getBudgetA() != null) {
                 detail.setAlloBudAlloc(beam.getBudgetA().toString());
@@ -5974,7 +5985,141 @@ public void migrateBudgetData() {
 }
     
     
-    
+@Transactional
+public void migrateBudgetData1() {
+
+    logger.info("========== Budget Migration Started ==========");
+
+    List<BeamsBudgetAllocationMaster> beamsData = beamsRepo.findAll();
+
+    logger.info("Total Records Fetched from BEAMS : {}", beamsData.size());
+
+    // Group by ALLOTTED_ID (treated as "allocation_id")
+    Map<String, List<BeamsBudgetAllocationMaster>> groupedByAllocation =
+            beamsData.stream()
+                     .collect(Collectors.groupingBy(BeamsBudgetAllocationMaster::getAllottedId));
+
+    int totalGroups = groupedByAllocation.size();
+    int processedGroups = 0;
+    int successGroups = 0;
+    int failedGroups = 0;
+    int totalDetailRecords = 0;
+
+    // Cache branch-check results per ddoCode within this run — avoids repeat DB hits
+    // for the same DDO across many allocation groups.
+    Map<String, Boolean> branchCheckCache = new HashMap<>();
+
+    for (Map.Entry<String, List<BeamsBudgetAllocationMaster>> entry : groupedByAllocation.entrySet()) {
+
+        String allottedId = entry.getKey();
+        List<BeamsBudgetAllocationMaster> group = entry.getValue();
+
+        processedGroups++;
+
+        if (processedGroups % 100 == 0 || processedGroups == totalGroups) {
+            logger.info("Processing Allocation Group {}/{} (AllottedId={})", processedGroups, totalGroups, allottedId);
+        }
+
+        try {
+
+            // First record in the group is used to populate the shared TT header fields
+            BeamsBudgetAllocationMaster headerBeam = group.get(0);
+            String ddoCode = headerBeam.getDdoCode();
+            String financialYear = headerBeam.getFinyear();
+            String wfoId = generateWfoId();
+
+            // ---------------- ONE entry in TT (header) ----------------
+            IFMSBudgetAllocation budget = new IFMSBudgetAllocation();
+
+            budget.setWfoId(wfoId);
+            budget.setAlloMinorHdCode(headerBeam.getMinorhdCode());
+            budget.setAlloDetailHead(headerBeam.getDetailhdCode());
+            budget.setAlloSubMajorHdCode(headerBeam.getSubmajorhdCode());
+            budget.setAlloMajorHdCode(headerBeam.getMajorhdCode());
+            budget.setAlloSubHdCode(headerBeam.getSubhdCode());
+            budget.setAlloGrantNo(headerBeam.getGrantNo());
+            budget.setAlloCatCode(headerBeam.getBudgetCat());
+            budget.setBudgetAllocType(headerBeam.getBudgetType());
+
+            FinancialYearIFMS fin = financialYearRepo.findByYear(financialYear);
+            if (fin != null && fin.getFinId() != null) {
+                budget.setAlloFinId(fin.getFinId());
+            }
+
+            budget.setAlloReferenceNo(generateReferenceNo(financialYear));
+            budget.setAllocReqCount((long) group.size());
+
+            // ---------------- Parent vs. Field (branch) check ----------------
+            boolean isParent = branchCheckCache.computeIfAbsent(ddoCode, this::checkHasBranch);
+            budget.setIsBranch(isParent ? "TRUE" : "FALSE");
+
+            if (isParent) {
+                budget.setAlloOuIdParent(null);
+                budget.setAlloDdoName(ddoCode);
+            } else {
+                budget.setAlloOuIdParent(ddoCode);
+                budget.setAlloDdoName(ddoCode);
+            }
+            budget.setAlloGroupCode(headerBeam.getGroupId());
+            budgetRepo.save(budget);
+
+            // ---------------- ALL group records go into TL (details), same WFOID ----------------
+            for (BeamsBudgetAllocationMaster beam : group) {
+
+                IFMSAllocationDetail detail = new IFMSAllocationDetail();
+
+                detail.setWfoId(wfoId);
+                detail.setAlloObjCode(beam.getObjCode());
+                detail.setAlloSubObjCode(beam.getSubobjCode());
+                detail.setAlloSubSubObjCode(beam.getSubSubobjCode());
+
+                if (beam.getBudgetA() != null) {
+                    detail.setAlloBudAlloc(beam.getBudgetA().toString());
+                }
+
+                detailRepo.save(detail);
+                totalDetailRecords++;
+            }
+
+            successGroups++;
+
+            if (successGroups % 500 == 0) {
+                logger.info("Successfully migrated {} allocation groups", successGroups);
+                em.flush();
+                em.clear();
+            }
+
+        } catch (Exception ex) {
+
+            failedGroups++;
+
+            logger.error(
+                    "Failed Allocation Group {} of {} | AllottedId={} | Error={}",
+                    processedGroups, totalGroups, allottedId, ex.getMessage(), ex);
+        }
+    }
+
+    logger.info("========== Budget Migration Completed ==========");
+    logger.info("Total Allocation Groups : {}", totalGroups);
+    logger.info("Success Groups          : {}", successGroups);
+    logger.info("Failed Groups           : {}", failedGroups);
+    logger.info("Total TL Detail Records : {}", totalDetailRecords);
+}
+
+private boolean checkHasBranch(String ouId) {
+    try {
+        Object result = em.createNativeQuery(
+                "SELECT CASE WHEN EXISTS (SELECT 1 FROM AUGMENT.AUGMS_OU x WHERE x.OUPARENT = o.ouid) " +
+                "THEN 'TRUE' ELSE 'FALSE' END AS HAS_BRANCH " +
+                "FROM AUGMENT.AUGMS_OU o WHERE o.ouid = :ouId")
+                .setParameter("ouId", ouId)
+                .getSingleResult();
+        return "TRUE".equalsIgnoreCase(String.valueOf(result));
+    } catch (NoResultException nre) {
+        logger.warn("No AUGMS_OU record found for ouid={}, defaulting isParent=false", ouId);
+        return false;
+    }
+}
     
     
     
@@ -6053,11 +6198,49 @@ public void migrateBudgetData() {
 
     private BigDecimal getBigDecimal(Cell cell) {
 
-        if (cell == null)
-            return BigDecimal.ZERO;
+        if (cell == null) {
+            return null;
+        }
 
-        return BigDecimal.valueOf(
-                cell.getNumericCellValue());
+        switch (cell.getCellType()) {
+
+            case NUMERIC:
+                return BigDecimal.valueOf(cell.getNumericCellValue());
+
+            case STRING:
+                String raw = cell.getStringCellValue();
+                if (raw == null || raw.trim().isEmpty()) {
+                    return null;
+                }
+                try {
+                    return new BigDecimal(raw.trim());
+                } catch (NumberFormatException e) {
+                    logger.warn("Could not parse '{}' as BigDecimal at cell {}",
+                            raw, cell.getAddress());
+                    return null;
+                }
+
+            case FORMULA:
+                // Evaluate formula cells rather than reading raw value
+                try {
+                    return BigDecimal.valueOf(cell.getNumericCellValue());
+                } catch (IllegalStateException e) {
+                    String formulaResult = cell.getStringCellValue();
+                    try {
+                        return new BigDecimal(formulaResult.trim());
+                    } catch (NumberFormatException nfe) {
+                        return null;
+                    }
+                }
+
+            case BLANK:
+                return null;
+
+            default:
+                logger.warn("Unexpected cell type {} at {} — returning null",
+                        cell.getCellType(), cell.getAddress());
+                return null;
+        }
     }
 
     private Boolean getBoolean(Cell cell) {
@@ -8160,6 +8343,187 @@ public void migrateBudgetData() {
         logger.info("Branch Budget Migration Completed");
     }
     
+    
+    @Transactional
+    public void migrateBranchBudgetData1() {
+
+        List<BeamsBranchBudgetAllocation> beamsData =
+                beamsBranchBudgetAllocationRepository.findAll();
+
+        logger.info("Total Records : {}", beamsData.size());
+
+        // ---------- Build lookup map of existing TT (parent/field) entries ----------
+        Set<String> parentDdoCodes = beamsData.stream()
+                .map(BeamsBranchBudgetAllocation::getParentDdoCode)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+
+        List<IFMSBudgetAllocation> candidateParentRows =
+                budgetRepo.findByAlloOuIdParentIn(parentDdoCodes);
+
+        logger.info("parentDdoCodes requested: {}", parentDdoCodes);
+        logger.info("Candidate TT rows found: {}", candidateParentRows.size());
+        if (!candidateParentRows.isEmpty()) {
+            IFMSBudgetAllocation sample = candidateParentRows.get(0);
+            logger.info("Sample candidate row -> parent={} detailHead={} grantNo={} major={} minor={} sub={} submajor={} cat={} group={}",
+                    sample.getAlloOuIdParent(), sample.getAlloDetailHead(), sample.getAlloGrantNo(),
+                    sample.getAlloMajorHdCode(), sample.getAlloMinorHdCode(), sample.getAlloSubHdCode(),
+                    sample.getAlloSubMajorHdCode(), sample.getAlloCatCode(), sample.getAlloGroupCode());
+        }
+
+        Map<AllocationMatchKey, String> fieldWfoIdLookup = new HashMap<>();
+
+        for (IFMSBudgetAllocation row : candidateParentRows) {
+            AllocationMatchKey key = new AllocationMatchKey(
+                    row.getAlloOuIdParent(),
+                    row.getAlloDetailHead(),
+                    row.getAlloGrantNo(),
+                    row.getAlloMajorHdCode(),
+                    row.getAlloMinorHdCode(),
+                    row.getAlloSubHdCode(),
+                    row.getAlloSubMajorHdCode(),
+                    row.getAlloCatCode(),
+                    row.getAlloGroupCode()
+            );
+
+            if (fieldWfoIdLookup.putIfAbsent(key, row.getWfoId()) != null) {
+                logger.warn("Duplicate match key found for parent={} — keeping first WFOID, ignoring WFOID={}",
+                        row.getAlloOuIdParent(), row.getWfoId());
+            }
+        }
+
+        logger.info("Built lookup map with {} candidate parent/field entries", fieldWfoIdLookup.size());
+
+        // ---------- Group branch records by AllottedId, sorted ----------
+        Map<String, List<BeamsBranchBudgetAllocation>> groupedByAllotted = beamsData.stream()
+                .sorted(Comparator.comparing(BeamsBranchBudgetAllocation::getAllottedId,
+                        Comparator.nullsLast(Comparator.naturalOrder())))
+                .collect(Collectors.groupingBy(
+                        BeamsBranchBudgetAllocation::getAllottedId,
+                        LinkedHashMap::new,   // preserves sorted order while iterating groups
+                        Collectors.toList()
+                ));
+
+        logger.info("Total Allocation Groups (by AllottedId) : {}", groupedByAllotted.size());
+
+        int totalGroups = groupedByAllotted.size();
+        int processedGroups = 0;
+        int matched = 0;
+        int unmatched = 0;
+        int successGroups = 0;
+        int failedGroups = 0;
+        int totalDetailRecords = 0;
+
+        for (Map.Entry<String, List<BeamsBranchBudgetAllocation>> entry : groupedByAllotted.entrySet()) {
+
+            String allottedId = entry.getKey();
+            List<BeamsBranchBudgetAllocation> group = entry.getValue();
+
+            processedGroups++;
+
+            if (processedGroups % 100 == 0 || processedGroups == totalGroups) {
+                logger.info("Processing Group {}/{} (AllottedId={})", processedGroups, totalGroups, allottedId);
+            }
+
+            try {
+
+                // First record in the (sorted) group supplies the shared TT header fields
+                BeamsBranchBudgetAllocation headerBeam = group.get(0);
+                String wfoId = generateWfoId();
+                String financialYear = headerBeam.getFinyear();
+
+                // ---------------- ONE entry in TT (header) ----------------
+                IFMSBudgetAllocation budget = new IFMSBudgetAllocation();
+
+                budget.setWfoId(wfoId);
+
+                budget.setAlloMinorHdCode(headerBeam.getMinorhdCode());
+                budget.setAlloDetailHead(headerBeam.getDetailhdCode());
+                budget.setAlloSubMajorHdCode(headerBeam.getSubmajorhdCode());
+                budget.setAlloMajorHdCode(headerBeam.getMajorhdCode());
+                budget.setAlloSubHdCode(headerBeam.getSubhdCode());
+                budget.setAlloGrantNo(headerBeam.getGrantNo());
+                budget.setAlloCatCode(headerBeam.getBudgetCat());
+                budget.setBudgetAllocType(headerBeam.getBudgetType());
+                budget.setAlloDdoName(headerBeam.getDdoCode());
+                budget.setAlloGroupCode(headerBeam.getGroupId());
+                budget.setAlloOuRegnId(headerBeam.getDdoCode());
+                budget.setAlloOuIdParent(headerBeam.getParentDdoCode());
+                budget.setIsBranch("Yes");
+                budget.setAllocReqCount((long) group.size());
+                budget.setAlloApproveRefCode(allottedId);
+                budget.setAlloRequestType("Branch");
+
+                FinancialYearIFMS fin = financialYearRepo.findByYear(financialYear);
+                if (fin != null) {
+                    budget.setAlloFinId(fin.getFinId());
+                }
+
+                budget.setAlloReferenceNo(generateReferenceNo(financialYear));
+
+                // ---------------- Resolve FIELD_WFOID via composite key match ----------------
+                AllocationMatchKey lookupKey = new AllocationMatchKey(
+                        headerBeam.getParentDdoCode(),
+                        headerBeam.getDetailhdCode(),
+                        headerBeam.getGrantNo(),
+                        headerBeam.getMajorhdCode(),
+                        headerBeam.getMinorhdCode(),
+                        headerBeam.getSubhdCode(),
+                        headerBeam.getSubmajorhdCode(),
+                        headerBeam.getBudgetCat(),
+                        headerBeam.getGroupId()
+                );
+
+                String fieldWfoId = fieldWfoIdLookup.get(lookupKey);
+
+                if (fieldWfoId != null) {
+                    budget.setFieldWfoId(fieldWfoId);
+                    matched++;
+                } else {
+                    unmatched++;
+                    logger.warn("No matching field WFOID found for AllottedId={} | ParentDdo={} | DetailHead={} | GrantNo={}",
+                            allottedId, headerBeam.getParentDdoCode(), headerBeam.getDetailhdCode(), headerBeam.getGrantNo());
+                }
+
+                budgetRepo.save(budget);
+
+                // ---------------- ALL group records go into TL (details), same WFOID ----------------
+                for (BeamsBranchBudgetAllocation beam : group) {
+
+                    IFMSAllocationDetail detail = new IFMSAllocationDetail();
+
+                    detail.setWfoId(wfoId);
+                    detail.setAlloObjCode(beam.getObjCode());
+                    detail.setAlloSubObjCode(beam.getSubobjCode());
+                    detail.setAlloSubSubObjCode(beam.getSubSubobjCode());
+
+                    if (beam.getBudget() != null) {
+                        detail.setAlloBudAlloc(beam.getBudget().toPlainString());
+                    }
+
+                    detailRepo.save(detail);
+                    totalDetailRecords++;
+                }
+
+                successGroups++;
+                logger.info("Migrated Group : AllottedId={} | WFOID={} | Records={}", allottedId, wfoId, group.size());
+
+            } catch (Exception ex) {
+
+                failedGroups++;
+                logger.error("Failed Group : AllottedId={}", allottedId, ex);
+            }
+        }
+        
+
+        logger.info("Branch Budget Migration Completed");
+        logger.info("Total Groups     : {}", totalGroups);
+        logger.info("Success Groups   : {}", successGroups);
+        logger.info("Failed Groups    : {}", failedGroups);
+        logger.info("Matched WFOIDs   : {}", matched);
+        logger.info("Unmatched WFOIDs : {}", unmatched);
+        logger.info("Total TL Records : {}", totalDetailRecords);
+    }
     //
     @Autowired
     private BeamsSanctionsRepository beamsSanctionsRepository;
@@ -9543,57 +9907,90 @@ public void migrateBudgetData() {
         logger.info("BEAMS TO IFMS NONPFMS ESIBILL STARTED");
         logger.info("==============================================");
 
-        // ---- Call 1: parent group keys (entity) ----
-        List<BeamsExpBooking> groupRows =
+        // ============================================================
+        // ONE DB QUERY
+        // BEAMS + EIS DATA
+        // ============================================================
+
+        List<NonPfmsEisBillProjection> records =
                 beamsExpBookingRepository.findUnmappedNonPfmsEISBill();
 
-        logger.info("Total Distinct Groups (TT rows) : {}", groupRows.size());
+        logger.info("Total Records Found : {}", records.size());
 
-        // ---- Call 2: flat child rows (projection) ----
-        List<NonPfmsEsiBillProjection> childRows =
-                beamsExpBookingRepository.findUnmappedNonPfmsEISBillFlat();
+        // ============================================================
+        // GROUP BY 10-COLUMN KEY
+        // ONE GROUP = ONE TT
+        // ============================================================
 
-        logger.info("Total Child Records Found : {}", childRows.size());
+        Map<NonPfmsEisGroupKey, List<NonPfmsEisBillProjection>> grouped =
+                records.stream()
+                        .collect(Collectors.groupingBy(
+                                NonPfmsEisGroupKey::of,
+                                LinkedHashMap::new,
+                                Collectors.toList()
+                        ));
 
-        // Bucket child rows by the same 10-column key.
-        Map<NonPfmsGroupKey, List<NonPfmsEsiBillProjection>> childrenByKey =
-                childRows.stream().collect(Collectors.groupingBy(
-                        NonPfmsGroupKey::of,
-                        LinkedHashMap::new,
-                        Collectors.toList()
-                ));
+        logger.info("Total Distinct Groups (TT rows) : {}", grouped.size());
 
-        List<TtIfmsExpenditureBillDetails> ttList = new ArrayList<>();
-        List<TlIfmsExpenditureBillDtl> tlList = new ArrayList<>();
+        List<TtIfmsExpenditureBillDetails> ttList =
+                new ArrayList<>(BATCH_SIZE);
+
+        List<TlIfmsExpenditureBillDtl> tlList =
+                new ArrayList<>(BATCH_SIZE);
 
         int groupCount = 0;
         int bookingCount = 0;
         int errorCount = 0;
         int sequence = 1;
 
-        for (BeamsExpBooking groupRow : groupRows) {
+        // ============================================================
+        // PROCESS GROUP
+        // ============================================================
 
-            NonPfmsGroupKey key = NonPfmsGroupKey.of(groupRow);
-            List<NonPfmsEsiBillProjection> bookingsInGroup = childrenByKey.get(key);
+        for (Map.Entry<NonPfmsEisGroupKey,
+                List<NonPfmsEisBillProjection>> entry : grouped.entrySet()) {
+
+            NonPfmsEisGroupKey key = entry.getKey();
+
+            List<NonPfmsEisBillProjection> recordsInGroup =
+                    entry.getValue();
 
             groupCount++;
 
-            if (bookingsInGroup == null || bookingsInGroup.isEmpty()) {
-                logger.warn("No child rows found for group {} | Key : {}", groupCount, key);
-                continue;
-            }
-
             try {
-                logger.info("Processing group {}/{} | Key : {} | Bookings in group : {}",
-                        groupCount, groupRows.size(), key, bookingsInGroup.size());
 
-                NonPfmsEsiBillProjection representative = bookingsInGroup.get(0);
-                String wfoId = generateNonPfmsWfoIdEsiBill(representative.getId());
+                logger.info(
+                        "Processing group {}/{} | Key : {} | Records : {}",
+                        groupCount,
+                        grouped.size(),
+                        key,
+                        recordsInGroup.size()
+                );
 
-                FinancialYearIFMS fin = financialYearRepo.findByYear(key.finyear());
+                // ====================================================
+                // REPRESENTATIVE RECORD
+                // Used for common TT data
+                // ====================================================
 
-                // ---------------- TT (one per group) ----------------
-                TtIfmsExpenditureBillDetails tt = new TtIfmsExpenditureBillDetails();
+                NonPfmsEisBillProjection representative =
+                        recordsInGroup.get(0);
+
+                // One WFO ID for the complete group
+                String wfoId =
+                        generateNonPfmsWfoIdEsiBill(
+                                representative.getId()
+                        );
+
+                FinancialYearIFMS fin =
+                        financialYearRepo.findByYear(key.finyear());
+
+                // ====================================================
+                // TT TABLE
+                // ONE TT PER GROUP
+                // ====================================================
+
+                TtIfmsExpenditureBillDetails tt =
+                        new TtIfmsExpenditureBillDetails();
 
                 tt.setWfoid(wfoId);
 
@@ -9607,101 +10004,197 @@ public void migrateBudgetData() {
                 tt.setMinorhdCode(key.minorhdCode());
                 tt.setSubhdCode(key.subhdCode());
                 tt.setDetailHead(key.detailhdCode());
+
                 tt.setBudgetCategory(key.budgetCat());
+
                 tt.setDdoName(key.ddoCode());
                 tt.setOfficeId(key.ddoCode());
 
                 tt.setCreatedOn(representative.getBillDate());
+
                 tt.setExpenditureType("ePayment");
-                tt.setParentDdoCode(new BigDecimal(representative.getParentDdoCode().trim()));
-                tt.setCreatedId(representative.getExpCreatedId());
+
+                if (representative.getParentDdoCode() != null) {
+                    tt.setParentDdoCode(
+                            new BigDecimal(
+                                    representative
+                                            .getParentDdoCode()
+                                            .trim()
+                            )
+                    );
+                }
+
+                tt.setCreatedId(
+                        representative.getExpCreatedId()
+                );
 
                 String expAppNo = String.format(
                         "EIS/BILL/%s/%06d",
                         key.finyear(),
-                        sequence++);
+                        sequence++
+                );
 
                 tt.setExpAppNo(expAppNo);
 
                 ttList.add(tt);
 
-                // ---------------- TL (one per booking in group) ----------------
-                for (NonPfmsEsiBillProjection booking : bookingsInGroup) {
+                // ====================================================
+                // TL TABLE
+                // ONE TL PER RECORD IN GROUP
+                // SAME WFOID
+                // ====================================================
+
+                for (NonPfmsEisBillProjection record : recordsInGroup) {
 
                     bookingCount++;
 
-                    TlIfmsExpenditureBillDtl tl = new TlIfmsExpenditureBillDtl();
+                    TlIfmsExpenditureBillDtl tl =
+                            new TlIfmsExpenditureBillDtl();
 
-                    tl.setExpenditureId(booking.getId());
+                    tl.setExpenditureId(record.getId());
+
+                    // IMPORTANT:
+                    // Same WFO ID as parent TT
                     tl.setWfoid(wfoId);
 
-                    tl.setObjCode(booking.getObjCode());
-                    tl.setSubObjCode(booking.getSubobjCode());
-                    tl.setSubSubobjCode(booking.getSubSubobjCode());
+                    tl.setObjCode(record.getObjCode());
+                    tl.setSubObjCode(record.getSubobjCode());
+                    tl.setSubSubobjCode(record.getSubSubobjCode());
 
-                    tl.setBillNumber(booking.getBillNo());
-                    tl.setBillDate(formatDate(booking.getBillDate()));
+                    tl.setBillNumber(record.getBillNo());
+
+                    tl.setBillDate(
+                            formatDate(record.getBillDate())
+                    );
+
                     tl.setBillType("ePayment");
 
                     if (fin != null && fin.getFinId() != null) {
-                        tl.setFinId(String.valueOf(fin.getFinId()));
+                        tl.setFinId(
+                                String.valueOf(fin.getFinId())
+                        );
                     }
 
-                    tl.setGrantNo(booking.getGrantNo());
-                    tl.setMajorhdCode(booking.getMajorhdCode());
-                    tl.setSubmajorhdCode(booking.getSubmajorhdCode());
-                    tl.setMinorhdCode(booking.getMinorhdCode());
-                    tl.setSubhdCode(booking.getSubhdCode());
-                    tl.setDetailHead(booking.getDetailhdCode());
-                    tl.setDdoName(booking.getDdoCode());
-                    tl.setOfficeId(booking.getParentDdoCode());
-                    tl.setBudgetCategory(booking.getBudgetCat());
-                    tl.setRemarks(booking.getRemarkF());
+                    tl.setGrantNo(record.getGrantNo());
+                    tl.setMajorhdCode(record.getMajorhdCode());
+                    tl.setSubmajorhdCode(record.getSubmajorhdCode());
+                    tl.setMinorhdCode(record.getMinorhdCode());
+                    tl.setSubhdCode(record.getSubhdCode());
+                    tl.setDetailHead(record.getDetailhdCode());
 
-                    tl.setCreatedOn(booking.getBillDate());
-                    tl.setParentDdoCode(booking.getParentDdoCode());
+                    tl.setDdoName(record.getDdoCode());
+
+                    tl.setOfficeId(
+                            record.getParentDdoCode()
+                    );
+
+                    tl.setBudgetCategory(
+                            record.getBudgetCat()
+                    );
+
+                    tl.setRemarks(
+                            record.getRemarkF()
+                    );
+
+                    tl.setCreatedOn(
+                            record.getBillDate()
+                    );
+
+                    tl.setParentDdoCode(
+                            record.getParentDdoCode()
+                    );
+
                     tl.setPfmsStatus("N");
 
-                    // ---- ESI-specific fields, from eisd ----
-                    tl.setSanctionNo(booking.getSanctionNumber());
-                    tl.setSanctionDate(formatDate(booking.getSanctionDate()));
-                    tl.setSanctionAmount(booking.getSanctionAmount() != null
-                            ? booking.getSanctionAmount().toString() : null);
+                    tl.setExpenditureType("ePayment");
 
-                    BigDecimal billAmount = booking.getExpF() != null
-                            ? booking.getExpF()
-                            : booking.getExpA() != null
-                                ? booking.getExpA()
-                                : booking.getExpI();
+                    tl.setExpenseType(
+                            record.getBookingtype()
+                    );
+
+                    tl.setEmpgId(
+                            record.getGroupId()
+                    );
+
+                    // =================================================
+                    // BILL AMOUNT
+                    // =================================================
+
+                    BigDecimal billAmount =
+                            record.getExpF() != null
+                                    ? record.getExpF()
+                                    : record.getExpA() != null
+                                        ? record.getExpA()
+                                        : record.getExpI();
 
                     if (billAmount != null) {
                         tl.setBillAmountEsi(billAmount);
                     }
 
-                    tl.setExpenditureType("ePayment");
-                    tl.setExpenseType(booking.getBookingtype());
-                    tl.setEmpgId(key.groupId());
+                    // =================================================
+                    // EIS DATA
+                    // =================================================
+
+                    // EIS values are available directly here
+                    // from the SAME DB query.
+
+                    /*
+                     * record.getIbemsId()
+                     * record.getAccountingHeadAmount()
+                     * record.getExtBillNumber()
+                     * record.getCategoryCode()
+                     * record.getSanctionAmount()
+                     * record.getSanctionDate()
+                     * record.getSanctionNumber()
+                     * record.getVoucherDate()
+                     * record.getVoucherNumber()
+                     */
 
                     tlList.add(tl);
                 }
 
+                // ====================================================
+                // BATCH SAVE
+                // ====================================================
+
+                if (tlList.size() >= BATCH_SIZE) {
+
+                    saveBatch(ttList, tlList);
+
+                    logger.info(
+                            "Saved batch | Groups : {} | Bookings : {}",
+                            groupCount,
+                            bookingCount
+                    );
+
+                    ttList.clear();
+                    tlList.clear();
+                }
+
             } catch (Exception e) {
+
                 errorCount++;
-                logger.error("Error while processing group : {}", key, e);
+
+                logger.error(
+                        "Error while processing group : {}",
+                        key,
+                        e
+                );
             }
         }
 
-        // ================= SAVE IN BATCH =================
-        logger.info("Saving TT Records : {}", ttList.size());
-        ttIfmsExpenditureBillDetailsRepository.saveAll(ttList);
+        // ============================================================
+        // SAVE REMAINING
+        // ============================================================
 
-        logger.info("Saving TL Records : {}", tlList.size());
-        tlIfmsExpenditureBillDtlRepository.saveAll(tlList);
+        if (!ttList.isEmpty() || !tlList.isEmpty()) {
+            saveBatch(ttList, tlList);
+        }
 
         logger.info("==============================================");
-        logger.info("NONPFMS ESIBILL COMPLETED");
-        logger.info("Total Groups (TT rows) Processed : {}", groupCount);
-        logger.info("Total Bookings (TL rows) Processed : {}", bookingCount);
+        logger.info("NONPFMS ESIBILL MIGRATION COMPLETED");
+        logger.info("Total Groups (TT rows) : {}", groupCount);
+        logger.info("Total Records (TL rows) : {}", bookingCount);
         logger.info("Groups Failed : {}", errorCount);
         logger.info("==============================================");
     }
@@ -9714,7 +10207,7 @@ public void migrateBudgetData() {
         String random =
                 String.valueOf(ThreadLocalRandom.current().nextInt(100, 999));
 
-        return "ESIBILL" + timestamp + bookingId + random;
+        return "EISBILL" + timestamp + bookingId + random;
     }
     
     
@@ -10283,6 +10776,191 @@ public void migrateBudgetData() {
             workbook.close();
         }
     }
+    
+    @Transactional
+    public void migrateBeamsExpRefunds1(MultipartFile file) throws Exception {
+
+        Workbook workbook = WorkbookFactory.create(file.getInputStream());
+
+        try {
+
+            Sheet sheet = workbook.getSheetAt(0);
+
+            DataFormatter formatter = new DataFormatter();
+
+            List<BeamsExpRefunds> batch = new ArrayList<>();
+
+            int total = 0;
+            int successCount = 0;
+            int errorCount = 0;
+
+            for (int i = 1; i <= sheet.getLastRowNum(); i++) {
+
+                Row row = sheet.getRow(i);
+
+                if (row == null) {
+                    continue;
+                }
+
+                total++;
+
+                try {
+
+                    BeamsExpRefunds refund = new BeamsExpRefunds();
+
+                    // ---- indices below match the ACTUAL header row you provided ----
+                    // 0  finyear
+                    // 1  grant_no
+                    // 2  majorhd_code
+                    // 3  submajorhd_code
+                    // 4  minorhd_code
+                    // 5  subhd_code
+                    // 6  ddo_code            <-- NOTE: no detailhd_code column in file
+                    // 7  group_id
+                    // 8  obj_code
+                    // 9  subobj_code
+                    // 10 sub_subobj_code
+                    // 11 refund_I
+                    // 12 remark_I
+                    // 13 refund_A
+                    // 14 remark_A
+                    // 15 refund_F
+                    // 16 remark_F
+                    // 17 flag_A
+                    // 18 flag_F
+                    // 19 exp_created_id
+                    // 20 final_date
+                    // 21 update_date
+                    // 22 update_by
+                    // 23 Ac_head
+                    // 24 budget_cat
+                    // 25 parent_ddo_code
+                    // 26 challan_date
+                    // 27 challan_number
+                    // 28 beneficial
+                    // 29 bank_name
+                    // 30 IFSC_CODE
+                    // 31 DDCHEQ_IFSCCODE
+                    // 32 Payment_mode
+                    // 33 Challan_for
+                    // 34 Challan_source
+                    // 35 Bill_no
+                    // 36 cheque_no
+                    // 37 cheque_date
+                    // 38 instrument_finyear
+                    // 39 refund_C
+                    // 40 remark_C
+
+                    refund.setFinyear(safeString(formatter.formatCellValue(row.getCell(0))));
+                    refund.setGrantNo(safeString(formatter.formatCellValue(row.getCell(1))));
+                    refund.setMajorhdCode(safeString(formatter.formatCellValue(row.getCell(2))));
+                    refund.setSubmajorhdCode(safeString(formatter.formatCellValue(row.getCell(3))));
+                    refund.setMinorhdCode(safeString(formatter.formatCellValue(row.getCell(4))));
+                    refund.setSubhdCode(safeString(formatter.formatCellValue(row.getCell(5))));
+
+                    // detailhd_code has no source column in this file — leaving unset/null.
+                    // refund.setDetailhdCode(null);
+
+                    refund.setDdoCode(safeString(formatter.formatCellValue(row.getCell(6))));
+                    refund.setGroupId(safeString(formatter.formatCellValue(row.getCell(7))));
+                    refund.setObjCode(safeString(formatter.formatCellValue(row.getCell(8))));
+                    refund.setSubobjCode(safeString(formatter.formatCellValue(row.getCell(9))));
+                    refund.setSubSubobjCode(safeString(formatter.formatCellValue(row.getCell(10))));
+
+                    refund.setRefundI(parseBigDecimal(safeString(formatter.formatCellValue(row.getCell(11))), i, "refund_I"));
+                    refund.setRemarkI(safeString(formatter.formatCellValue(row.getCell(12))));
+
+                    refund.setRefundA(parseBigDecimal(safeString(formatter.formatCellValue(row.getCell(13))), i, "refund_A"));
+                    refund.setRemarkA(safeString(formatter.formatCellValue(row.getCell(14))));
+
+                    refund.setRefundF(parseBigDecimal(safeString(formatter.formatCellValue(row.getCell(15))), i, "refund_F"));
+                    refund.setRemarkF(safeString(formatter.formatCellValue(row.getCell(16))));
+
+                    refund.setFlagA(safeString(formatter.formatCellValue(row.getCell(17))));
+                    refund.setFlagF(safeString(formatter.formatCellValue(row.getCell(18))));
+
+                    refund.setExpCreatedId(parseInteger(safeString(formatter.formatCellValue(row.getCell(19))), i, "exp_created_id"));
+
+                    if (row.getCell(20) != null && row.getCell(20).getCellType() == CellType.NUMERIC) {
+                        refund.setFinalDate(getSafeDateCellValue(row.getCell(20), i, "final_date"));
+                    }
+
+                    if (row.getCell(21) != null && row.getCell(21).getCellType() == CellType.NUMERIC) {
+                        refund.setUpdateDate(getSafeDateCellValue(row.getCell(21), i, "update_date"));
+                    }
+
+                    refund.setUpdateBy(safeString(formatter.formatCellValue(row.getCell(22))));
+                    refund.setAcHead(safeString(formatter.formatCellValue(row.getCell(23))));
+                    refund.setBudgetCat(safeString(formatter.formatCellValue(row.getCell(24))));
+
+                    refund.setParentDdoCode(parseBigDecimal(safeString(formatter.formatCellValue(row.getCell(25))), i, "parent_ddo_code"));
+
+                    if (row.getCell(26) != null && row.getCell(26).getCellType() == CellType.NUMERIC) {
+                        refund.setChallanDate(getSafeDateCellValue(row.getCell(26), i, "challan_date"));
+                    }
+
+                    refund.setChallanNumber(safeString(formatter.formatCellValue(row.getCell(27))));
+                    refund.setBeneficial(safeString(formatter.formatCellValue(row.getCell(28))));
+                    refund.setBankName(safeString(formatter.formatCellValue(row.getCell(29))));
+                    refund.setIfscCode(safeString(formatter.formatCellValue(row.getCell(30))));
+                    refund.setDdcheqIfscCode(safeString(formatter.formatCellValue(row.getCell(31))));
+                    refund.setPaymentMode(safeString(formatter.formatCellValue(row.getCell(32))));
+                    refund.setChallanFor(safeString(formatter.formatCellValue(row.getCell(33))));
+                    refund.setChallanSource(safeString(formatter.formatCellValue(row.getCell(34))));
+                    refund.setBillNo(safeString(formatter.formatCellValue(row.getCell(35))));
+                    refund.setChequeNo(safeString(formatter.formatCellValue(row.getCell(36))));
+
+                    if (row.getCell(37) != null && row.getCell(37).getCellType() == CellType.NUMERIC) {
+                        refund.setChequeDate(getSafeDateCellValue(row.getCell(37), i, "cheque_date"));
+                    }
+
+                    refund.setInstrumentFinyear(safeString(formatter.formatCellValue(row.getCell(38))));
+                    refund.setRefundC(parseBigDecimal(safeString(formatter.formatCellValue(row.getCell(39))), i, "refund_C"));
+                    refund.setRemarkC(safeString(formatter.formatCellValue(row.getCell(40))));
+
+                    batch.add(refund);
+                    successCount++;
+
+                    if (batch.size() == BATCH_SIZE) {
+                        beamsExpRefundsRepository.saveAll(batch);
+                        beamsExpRefundsRepository.flush();
+                        batch.clear();
+                        logger.info("Inserted {} records", successCount);
+                    }
+
+                } catch (Exception e) {
+                    errorCount++;
+                    logger.error("Error processing row {} : {}", i + 1, e.getMessage(), e);
+                }
+            }
+
+            if (!batch.isEmpty()) {
+                beamsExpRefundsRepository.saveAll(batch);
+                beamsExpRefundsRepository.flush();
+            }
+
+            logger.info("Migration Completed. Total Rows = {} | Success = {} | Errors = {}",
+                    total, successCount, errorCount);
+
+        } finally {
+            workbook.close();
+        }
+    }
+
+    /**
+     * Treats blank strings and the literal text "NULL" (common in exported/CSV-derived data)
+     * as an actual null, so downstream parsing doesn't choke on them.
+     */
+    private String safeString1(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        if (trimmed.isEmpty() || trimmed.equalsIgnoreCase("NULL")) {
+            return null;
+        }
+        return trimmed;
+    }
 
     private BigDecimal parseBigDecimal(String value, int rowIndex, String columnName) {
 
@@ -10413,7 +11091,9 @@ public void migrateBudgetData() {
                 tt.setBudgetCategory(refund.getBudgetCat());
                 tt.setDdoName(refund.getDdoCode());
                 tt.setOfficeId(refund.getDdoCode());
-
+                tt.setDetailHead(refund.getDetailhdCode());
+                tt.setEmpgId(refund.getGroupId());
+                tt.setParentDdoCode(refund.getParentDdoCode());
                 if (refund.getFinalDate() != null) {
                     tt.setCreatedOn(refund.getFinalDate());
                 } else {
@@ -10430,7 +11110,7 @@ public void migrateBudgetData() {
                         sequence++);
 
                 tt.setExpAppNo(expAppNo);
-
+                tt.setCreatedId(refund.getExpCreatedId());
                 ttList.add(tt);
 
                 //---------------- TL ----------------
@@ -10451,6 +11131,7 @@ public void migrateBudgetData() {
                 if (fin != null && fin.getFinId() != null) {
                     tl.setFinId(String.valueOf(fin.getFinId()));
                 }
+                tl.setDetailHead(refund.getDetailhdCode());
 
                 tl.setGrantNo(refund.getGrantNo());
                 tl.setMajorhdCode(refund.getMajorhdCode());
@@ -10464,20 +11145,25 @@ public void migrateBudgetData() {
                 tl.setRemarks(refund.getRemarkF());
                 tl.setExpenseType("REFUND");
                 tl.setEmpgId(refund.getGroupId());
-
+                
                 tl.setBankName(refund.getBankName());
                 tl.setIfscCode(refund.getIfscCode());
                 tl.setChallanFor(refund.getChallanFor());
+                tl.setSanctionPaymentMode(refund.getPaymentMode());
                 tl.setChallanDate(formatDate(refund.getChallanDate()));
                 tl.setInstrumentFinYear(refund.getInstrumentFinyear());
-                tl.setInstrumentNo(refund.getChallanNumber());
+//                tl.setInstrumentNo(refund.getChallanNumber());
+                tl.setChallanDdNumber(refund.getChallanNumber());
+                
+                BigDecimal billAmount =
+                        refund.getRefundF() != null
+                                ? refund.getRefundC()     
+                                : refund.getRefundA() != null
+                                    ? refund.getRefundA()
+                                    : refund.getRefundC();
 
-                if (refund.getRefundF() != null) {
-                    tl.setBillAmount(refund.getRefundF().toString());
-                }
-
-                if (refund.getRefundC() != null) {
-                    tl.setNetAmount(refund.getRefundC().toString());
+                if (billAmount != null) {
+                    tl.setBillAmountEsi(billAmount);
                 }
 
                 tlList.add(tl);
@@ -10800,7 +11486,309 @@ public void migrateBudgetData() {
         logger.info("Total Processed : {} | Success : {} | Errors : {}", count, successCount, errorCount);
         logger.info("==============================================");
     }
+    
+    
+    public void migratePfmsExpenditureData1() {
 
+        logger.info("==============================================");
+        logger.info("BEAMS TO IFMS PFMS EXPENDITURE MIGRATION STARTED");
+        logger.info("==============================================");
+
+        List<PfmsExpenditureProjection> records =
+                beamsExpBookingRepository.findPfmsBookingsWithFullData1();
+
+        logger.info("Total Projection Records Found : {}", records.size());
+
+        if (records.isEmpty()) {
+            logger.info("No records to process. Exiting.");
+            return;
+        }
+
+        // ---- Batch-fetch ALL deductions needed for this run, once ----
+        Set<String> pfmsUniqCodes = records.stream()
+                .map(PfmsExpenditureProjection::getPaymentPfmsUniqCode)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+
+        logger.info("Fetching deductions for {} distinct PFMS unique codes", pfmsUniqCodes.size());
+
+        List<BeamsDeductions> allDeductions = pfmsUniqCodes.isEmpty()
+                ? Collections.emptyList()
+                : beamsDeductionsRepository.findByPfmsUniqcodeIn(pfmsUniqCodes);
+
+        Map<String, List<BeamsDeductions>> deductionsByKey = allDeductions.stream()
+                .collect(Collectors.groupingBy(d -> d.getPfmsUniqCode() + "_" + d.getBemsEXPID()));
+
+        logger.info("Total deduction rows preloaded : {}", allDeductions.size());
+
+        // Group by the 10-column parent key -> one TT per group, one TL per projection record
+        Map<PfmsGroupKey, List<PfmsExpenditureProjection>> grouped =
+                records.stream()
+                        .collect(Collectors.groupingBy(
+                                PfmsGroupKey::of,
+                                LinkedHashMap::new,
+                                Collectors.toList()
+                        ));
+
+        logger.info("Total Distinct Parent Groups : {}", grouped.size());
+
+        // Free the flat list now that it's grouped — halves peak memory immediately
+        records = null;
+
+        List<TtIfmsExpenditureBillDetails> ttList = new ArrayList<>(BATCH_SIZE);
+        List<TlIfmsExpenditureBillDtl> tlList = new ArrayList<>(BATCH_SIZE);
+        List<TlIfmsExpenditureDeduction> tlDeductionList = new ArrayList<>(BATCH_SIZE);
+
+        int groupCount = 0;
+        int bookingCount = 0;
+        int deductionCount = 0;
+        int errorCount = 0;
+        int sequence = 1;
+
+        Iterator<Map.Entry<PfmsGroupKey, List<PfmsExpenditureProjection>>> groupIterator =
+                grouped.entrySet().iterator();
+
+        while (groupIterator.hasNext()) {
+
+            Map.Entry<PfmsGroupKey, List<PfmsExpenditureProjection>> entry = groupIterator.next();
+            PfmsGroupKey key = entry.getKey();
+            List<PfmsExpenditureProjection> groupRecords = entry.getValue();
+
+            groupCount++;
+
+            try {
+
+                logger.info("Processing Group {}/{} | Key : {} | Records : {}",
+                        groupCount, grouped.size(), key, groupRecords.size());
+
+                PfmsExpenditureProjection representative = groupRecords.get(0);
+
+                String wfoId = generatePfmsWfoId(representative.getId());
+
+                FinancialYearIFMS fin = financialYearRepo.findByYear(key.finyear());
+
+                if (fin == null) {
+                    logger.warn("Group={} | No FinancialYearIFMS found for finYear='{}'",
+                            key, key.finyear());
+                }
+
+                //---------------- TT ----------------
+
+                TtIfmsExpenditureBillDetails tt = new TtIfmsExpenditureBillDetails();
+
+                tt.setWfoid(wfoId);
+
+                if (fin != null && fin.getFinId() != null) {
+                    tt.setFinId(String.valueOf(fin.getFinId()));
+                }
+
+                tt.setGrantNo(key.grantNo());
+                tt.setMajorhdCode(key.majorhdCode());
+                tt.setSubmajorhdCode(key.submajorhdCode());
+                tt.setMinorhdCode(key.minorhdCode());
+                tt.setSubhdCode(key.subhdCode());
+                tt.setDetailHead(key.detailhdCode());
+                tt.setBudgetCategory(key.budgetCat());
+                tt.setDdoName(key.ddoCode());
+                tt.setOfficeId(key.ddoCode());
+                tt.setEmpgId(key.groupId());
+                tt.setCreatedOn(representative.getBillDate());
+                tt.setCreatedId(representative.getExpCreatedId());
+                tt.setExpenditureType("ePayment");
+
+                if (representative.getParentDdoCode() != null
+                        && !representative.getParentDdoCode().trim().isEmpty()) {
+                    try {
+                        tt.setParentDdoCode(new BigDecimal(representative.getParentDdoCode().trim()));
+                    } catch (NumberFormatException e) {
+                        logger.warn("Group={} | Could not parse parentDdoCode '{}'",
+                                key, representative.getParentDdoCode());
+                    }
+                }
+
+                String expAppNo = String.format(
+                        "EXP/BILL/PFMS/%s/%06d",
+                        key.finyear(),
+                        sequence++);
+
+                tt.setExpAppNo(expAppNo);
+
+                ttList.add(tt);
+
+                //---------------- TL (one per projection record in the group) ----------------
+
+                for (PfmsExpenditureProjection record : groupRecords) {
+
+                    bookingCount++;
+
+                    TlIfmsExpenditureBillDtl tl = new TlIfmsExpenditureBillDtl();
+
+                    tl.setExpenditureId(record.getId());
+                    tl.setWfoid(wfoId);
+
+                    tl.setObjCode(record.getObjCode());
+                    tl.setSubObjCode(record.getSubobjCode());
+                    tl.setSubSubobjCode(record.getSubSubobjCode());
+
+                    tl.setBillNumber(record.getBillNo());
+                    tl.setBillDate(formatDate(record.getBillDate()));
+
+                    if (fin != null && fin.getFinId() != null) {
+                        tl.setFinId(String.valueOf(fin.getFinId()));
+                    }
+
+                    tl.setGrantNo(record.getGrantNo());
+                    tl.setMajorhdCode(record.getMajorhdCode());
+                    tl.setSubmajorhdCode(record.getSubmajorhdCode());
+                    tl.setMinorhdCode(record.getMinorhdCode());
+                    tl.setSubhdCode(record.getSubhdCode());
+                    tl.setDetailHead(record.getDetailhdCode());
+                    tl.setDdoName(record.getDdoCode());
+                    tl.setOfficeId(record.getParentDdoCode());
+                    tl.setBudgetCategory(record.getBudgetCat());
+                    tl.setRemarks(record.getRemarkF());
+                    tl.setExpenseType(record.getBookingtype());
+                    tl.setEmpgId(record.getGroupId());
+
+                    tl.setCreatedOn(record.getBillDate());
+                    tl.setParentDdoCode(record.getParentDdoCode());
+                    tl.setPfmsStatus("Y");
+
+                    BigDecimal billAmount = record.getExpF() != null
+                            ? record.getExpF()
+                            : record.getExpA() != null
+                                ? record.getExpA()
+                                : record.getExpI();
+
+                    if (billAmount != null) {
+                        tl.setBillAmountEsi(billAmount);
+                    }
+
+                    tl.setSanctionNo(record.getSanctionNo());
+                    tl.setSanctionDate(formatDate(record.getSanctionDate()));
+
+                    if (record.getSanctionAmount() != null) {
+                        tl.setSanctionAmount(record.getSanctionAmount().toString());
+                    }
+
+                    tl.setSanctionBy(record.getCreatedBy());
+
+                    if (record.getPaymentMode() != null) {
+                        tl.setSanctionPaymentMode(String.valueOf(record.getPaymentMode()));
+                    }
+
+                    if (record.getSanctionType() != null) {
+                        tl.setSanctionType(String.valueOf(record.getSanctionType()));
+                    }
+
+                    tl.setIfdNumber(record.getIfdNumber());
+                    tl.setIfdDate(formatDate(record.getIfdDate()));
+                    tl.setBillStatus(record.getBillStatus());
+
+                    tl.setBankAccount(record.getBankAccountNo());
+                    tl.setIfscCode(record.getIfscCode());
+
+                    if (record.getNetAmount() != null) {
+                        tl.setNetAmount(record.getNetAmount().toString());
+                    }
+
+                    if (record.getTotDeductionAmount() != null) {
+                        tl.setTotDeductionAmount(record.getTotDeductionAmount().toString());
+                    }
+
+                    tl.setVendorCode(record.getPaymentPfmsUniqCode());
+                    tl.setInvoiceNo(record.getInvoiceNo());
+                    tl.setFinalRemarks(record.getRemarks());
+
+                    tlList.add(tl);
+
+                    // ---------------- Deductions -> TL_DEDUCTION (in-memory lookup, no DB call) ----------------
+                    String lookupKey = record.getPaymentPfmsUniqCode() + "_" + record.getBemsId();
+                    
+                    
+                    List<BeamsDeductions> deductions =
+                            deductionsByKey.getOrDefault(lookupKey, Collections.emptyList());
+
+                    for (BeamsDeductions d : deductions) {
+                        deductionCount++;
+
+                        TlIfmsExpenditureDeduction ded = new TlIfmsExpenditureDeduction();
+                        ded.setDhId(BigDecimal.valueOf(d.getId()));
+                        ded.setWfoid(wfoId);
+                        ded.setDeductionHead(d.getObjhead());
+                        ded.setFunctionHead(d.getFunctionHead());
+                        ded.setDeductedAmount(d.getAmount());
+                        ded.setRate(d.getDedRate());
+                        ded.setDeductionAmount(d.getAmountDedCal());
+                        ded.setRemarks(d.getRemark());
+                        ded.setVendorId(String.valueOf(record.getId()));
+
+                        tlDeductionList.add(ded);
+                    }
+
+                    if (bookingCount % 100 == 0) {
+                        logger.info("Processed TL Records : {} | Deduction Records : {}",
+                                bookingCount, deductionCount);
+                    }
+                }
+
+                // Batch Save
+                if (tlList.size() >= BATCH_SIZE) {
+
+                    savePfmsExpenditureBatch(ttList, tlList, tlDeductionList);
+
+                    logger.info("Batch saved | Groups : {} | TL : {} | Deductions : {}",
+                            groupCount, bookingCount, deductionCount);
+
+                    ttList.clear();
+                    tlList.clear();
+                    tlDeductionList.clear();
+                }
+
+            } catch (Exception e) {
+
+                errorCount++;
+                logger.error("Error while processing PFMS group : {}", key, e);
+            } finally {
+                // Free this group's data now that it's processed
+                groupIterator.remove();
+            }
+        }
+
+        if (!ttList.isEmpty() || !tlList.isEmpty() || !tlDeductionList.isEmpty()) {
+            savePfmsExpenditureBatch(ttList, tlList, tlDeductionList);
+        }
+
+        logger.info("==============================================");
+        logger.info("PFMS EXPENDITURE MIGRATION COMPLETED");
+        logger.info("Total Parent Groups (TT) : {}", groupCount);
+        logger.info("Total Expenditure TL      : {}", bookingCount);
+        logger.info("Total Deduction TL        : {}", deductionCount);
+        logger.info("Groups Failed             : {}", errorCount);
+        logger.info("==============================================");
+    }
+    @Transactional
+    public void savePfmsExpenditureBatch(
+            List<TtIfmsExpenditureBillDetails> ttList,
+            List<TlIfmsExpenditureBillDtl> tlList,
+            List<TlIfmsExpenditureDeduction> deductionList) {
+
+        if (!ttList.isEmpty()) {
+            ttIfmsExpenditureBillDetailsRepository.saveAll(ttList);
+        }
+
+        if (!tlList.isEmpty()) {
+            tlIfmsExpenditureBillDtlRepository.saveAll(tlList);
+        }
+
+        if (!deductionList.isEmpty()) {
+            tlIfmsExpenditureDeductionRepository.saveAll(deductionList);
+        }
+        
+        
+        entityManager.flush();
+        entityManager.clear();
+    }
     @Transactional
     public void saveBatch(List<TtIfmsExpenditureBillDetails> ttList,
                           List<TlIfmsExpenditureBillDtl> tlList,
@@ -10816,6 +11804,999 @@ public void migrateBudgetData() {
 
         entityManager.clear();
     }
+    
+    
+    
+    private static final int FETCH_BATCH_SIZE = 2000;
+    private static final int SAVE_BATCH_SIZE = 500;
+    private static final int ORACLE_IN_BATCH_SIZE = 900;
+    public void migratePfmsExpenditureData2() {
+
+        logger.info("==============================================");
+        logger.info("BEAMS TO IFMS PFMS EXPENDITURE MIGRATION STARTED");
+        logger.info("==============================================");
+
+        long lastId = 0L;
+
+        long totalFetched = 0L;
+        long totalBookings = 0L;
+        long totalDeductions = 0L;
+        long totalGroups = 0L;
+        long failedGroups = 0L;
+
+        int sequence = 1;
+
+        while (true) {
+
+            logger.info(
+                    "Fetching batch | lastId={} | batchSize={}",
+                    lastId,
+                    FETCH_BATCH_SIZE
+            );
+
+            // =========================================================
+            // FETCH ONLY 2000 RECORDS
+            // =========================================================
+
+            List<PfmsExpenditureProjection> records =
+                    beamsExpBookingRepository.findPfmsBookingsBatch(
+                            lastId,
+                            FETCH_BATCH_SIZE
+                    );
+
+            if (records == null || records.isEmpty()) {
+
+                logger.info("No more records found.");
+
+                break;
+            }
+
+            totalFetched += records.size();
+
+            logger.info(
+                    "Fetched {} records | Total fetched={}",
+                    records.size(),
+                    totalFetched
+            );
+
+            /*
+             * IMPORTANT:
+             * Capture last ID BEFORE records becomes null.
+             */
+            long currentBatchLastId =
+                    records.get(records.size() - 1).getId();
+
+            logger.info(
+                    "Current batch ID range: {} -> {}",
+                    records.get(0).getId(),
+                    currentBatchLastId
+            );
+
+            // =========================================================
+            // FETCH DEDUCTIONS ONLY FOR CURRENT 2000 RECORDS
+            // =========================================================
+
+            Set<String> pfmsUniqCodes =
+                    records.stream()
+                            .map(PfmsExpenditureProjection
+                                    ::getPaymentPfmsUniqCode)
+                            .filter(Objects::nonNull)
+                            .map(String::trim)
+                            .filter(s -> !s.isEmpty())
+                            .collect(Collectors.toSet());
+
+            logger.info(
+                    "Distinct PFMS unique codes in batch={}",
+                    pfmsUniqCodes.size()
+            );
+
+         // =========================================================
+         // FETCH DEDUCTIONS ONLY FOR CURRENT 2000 RECORDS
+         // Oracle allows maximum 1000 expressions in an IN clause.
+         // Therefore, split PFMS unique codes into batches of 900.
+         // =========================================================
+
+         List<BeamsDeductions> allDeductions =
+                 new ArrayList<>();
+
+         if (!pfmsUniqCodes.isEmpty()) {
+
+             List<String> pfmsCodeList =
+                     new ArrayList<>(pfmsUniqCodes);
+
+             for (int i = 0;
+                  i < pfmsCodeList.size();
+                  i += ORACLE_IN_BATCH_SIZE) {
+
+                 int end =
+                         Math.min(
+                                 i + ORACLE_IN_BATCH_SIZE,
+                                 pfmsCodeList.size()
+                         );
+
+                 List<String> deductionBatch =
+                         pfmsCodeList.subList(i, end);
+
+                 logger.info(
+                         "Fetching deductions | batchStart={} | batchEnd={} | batchSize={}",
+                         i,
+                         end,
+                         deductionBatch.size()
+                 );
+
+                 List<BeamsDeductions> batchDeductions =
+                         beamsDeductionsRepository
+                                 .findByPfmsUniqcodeIn(
+                                         deductionBatch
+                                 );
+
+                 if (batchDeductions != null
+                         && !batchDeductions.isEmpty()) {
+
+                     allDeductions.addAll(
+                             batchDeductions
+                     );
+                 }
+             }
+         }
+
+         logger.info(
+                 "Deductions fetched for batch={}",
+                 allDeductions.size()
+         );
+
+            // =========================================================
+            // CREATE DEDUCTION LOOKUP
+            // =========================================================
+
+            Map<String, List<BeamsDeductions>> deductionsByKey =
+                    allDeductions.stream()
+                            .collect(Collectors.groupingBy(
+                                    d -> safeTrim(d.getPfmsUniqCode())
+                                            + "_"
+                                            + d.getBemsEXPID()
+                            ));
+
+            // =========================================================
+            // GROUP ONLY CURRENT 2000 RECORDS
+            // =========================================================
+
+            Map<PfmsGroupKey,
+                    List<PfmsExpenditureProjection>> grouped =
+                    records.stream()
+                            .collect(Collectors.groupingBy(
+                                    PfmsGroupKey::of,
+                                    LinkedHashMap::new,
+                                    Collectors.toList()
+                            ));
+
+            logger.info(
+                    "Parent groups in current batch={}",
+                    grouped.size()
+            );
+
+            /*
+             * grouped contains references to records,
+             * so we can release the direct reference.
+             */
+            records = null;
+
+            // =========================================================
+            // BATCH ENTITY LISTS
+            // =========================================================
+
+            List<TtIfmsExpenditureBillDetails> ttList =
+                    new ArrayList<>(SAVE_BATCH_SIZE);
+
+            List<TlIfmsExpenditureBillDtl> tlList =
+                    new ArrayList<>(SAVE_BATCH_SIZE);
+
+            List<TlIfmsExpenditureDeduction> tlDeductionList =
+                    new ArrayList<>(SAVE_BATCH_SIZE);
+
+            // =========================================================
+            // PROCESS GROUPS
+            // =========================================================
+
+            for (Map.Entry<PfmsGroupKey,
+                    List<PfmsExpenditureProjection>> entry
+                    : grouped.entrySet()) {
+
+                PfmsGroupKey key = entry.getKey();
+
+                List<PfmsExpenditureProjection> groupRecords =
+                        entry.getValue();
+
+                totalGroups++;
+
+                try {
+
+                    logger.debug(
+                            "Processing Group={} | Records={}",
+                            key,
+                            groupRecords.size()
+                    );
+
+                    // =================================================
+                    // REPRESENTATIVE
+                    // =================================================
+
+                    PfmsExpenditureProjection representative =
+                            groupRecords.get(0);
+
+                    String wfoId =
+                            generatePfmsWfoId(
+                                    representative.getId()
+                            );
+
+                    // =================================================
+                    // FINANCIAL YEAR
+                    // =================================================
+
+                    FinancialYearIFMS fin =
+                            financialYearRepo.findByYear(
+                                    key.finyear()
+                            );
+
+                    String finId = null;
+
+                    if (fin != null && fin.getFinId() != null) {
+
+                        finId =
+                                String.valueOf(
+                                        fin.getFinId()
+                                );
+                    }
+
+                    // =================================================
+                    // TT - PARENT
+                    // =================================================
+
+                    TtIfmsExpenditureBillDetails tt =
+                            new TtIfmsExpenditureBillDetails();
+
+                    tt.setWfoid(wfoId);
+                    tt.setFinId(finId);
+
+                    tt.setGrantNo(key.grantNo());
+                    tt.setMajorhdCode(key.majorhdCode());
+                    tt.setSubmajorhdCode(key.submajorhdCode());
+                    tt.setMinorhdCode(key.minorhdCode());
+                    tt.setSubhdCode(key.subhdCode());
+                    tt.setDetailHead(key.detailhdCode());
+                    tt.setBudgetCategory(key.budgetCat());
+                    tt.setDdoName(key.ddoCode());
+                    tt.setOfficeId(key.ddoCode());
+                    tt.setEmpgId(key.groupId());
+
+                    tt.setCreatedOn(
+                            representative.getBillDate()
+                    );
+
+                    tt.setCreatedId(
+                            representative.getExpCreatedId()
+                    );
+
+                    tt.setExpenditureType("ePayment");
+
+                    // =================================================
+                    // PARENT DDO CODE
+                    // =================================================
+
+                    if (representative.getParentDdoCode() != null
+                            && !representative
+                                    .getParentDdoCode()
+                                    .trim()
+                                    .isEmpty()) {
+
+                        try {
+
+                            tt.setParentDdoCode(
+                                    new BigDecimal(
+                                            representative
+                                                    .getParentDdoCode()
+                                                    .trim()
+                                    )
+                            );
+
+                        } catch (NumberFormatException e) {
+
+                            logger.warn(
+                                    "Invalid parentDdoCode={} | group={}",
+                                    representative.getParentDdoCode(),
+                                    key
+                            );
+                        }
+                    }
+
+                    // =================================================
+                    // EXP APP NUMBER
+                    // =================================================
+
+                    String expAppNo =
+                            String.format(
+                                    "EXP/BILL/PFMS/%s/%06d",
+                                    key.finyear(),
+                                    sequence++
+                            );
+
+                    tt.setExpAppNo(expAppNo);
+
+                    ttList.add(tt);
+
+                    // =================================================
+                    // TL - CHILD
+                    // =================================================
+
+                    for (PfmsExpenditureProjection record
+                            : groupRecords) {
+
+                        totalBookings++;
+
+                        TlIfmsExpenditureBillDtl tl =
+                                new TlIfmsExpenditureBillDtl();
+
+                        tl.setExpenditureId(record.getId());
+                        tl.setWfoid(wfoId);
+
+                        tl.setObjCode(
+                                record.getObjCode()
+                        );
+
+                        tl.setSubObjCode(
+                                record.getSubobjCode()
+                        );
+
+                        tl.setSubSubobjCode(
+                                record.getSubSubobjCode()
+                        );
+
+                        tl.setBillNumber(
+                                record.getBillNo()
+                        );
+
+                        tl.setBillDate(
+                                formatDate(
+                                        record.getBillDate()
+                                )
+                        );
+
+                        tl.setFinId(finId);
+
+                        tl.setGrantNo(
+                                record.getGrantNo()
+                        );
+
+                        tl.setMajorhdCode(
+                                record.getMajorhdCode()
+                        );
+
+                        tl.setSubmajorhdCode(
+                                record.getSubmajorhdCode()
+                        );
+
+                        tl.setMinorhdCode(
+                                record.getMinorhdCode()
+                        );
+
+                        tl.setSubhdCode(
+                                record.getSubhdCode()
+                        );
+
+                        tl.setDetailHead(
+                                record.getDetailhdCode()
+                        );
+
+                        tl.setDdoName(
+                                record.getDdoCode()
+                        );
+
+                        tl.setOfficeId(
+                                record.getParentDdoCode()
+                        );
+
+                        tl.setBudgetCategory(
+                                record.getBudgetCat()
+                        );
+
+                        tl.setRemarks(
+                                record.getRemarkF()
+                        );
+
+                        tl.setExpenseType(
+                                record.getBookingtype()
+                        );
+
+                        tl.setEmpgId(
+                                record.getGroupId()
+                        );
+
+                        tl.setCreatedOn(
+                                record.getBillDate()
+                        );
+
+                        tl.setParentDdoCode(
+                                record.getParentDdoCode()
+                        );
+
+                        tl.setPfmsStatus("Y");
+
+                        // =================================================
+                        // BILL AMOUNT
+                        // =================================================
+
+                        BigDecimal billAmount =
+                                record.getExpF() != null
+                                        ? record.getExpF()
+                                        : record.getExpA() != null
+                                        ? record.getExpA()
+                                        : record.getExpI();
+
+                        if (billAmount != null) {
+
+                            tl.setBillAmountEsi(
+                                    billAmount
+                            );
+                        }
+
+                        // =================================================
+                        // SANCTION
+                        // =================================================
+
+                        tl.setSanctionNo(
+                                record.getSanctionNo()
+                        );
+
+                        tl.setSanctionDate(
+                                formatDate(
+                                        record.getSanctionDate()
+                                )
+                        );
+
+                        if (record.getSanctionAmount() != null) {
+
+                            tl.setSanctionAmount(
+                                    record.getSanctionAmount()
+                                            .toString()
+                            );
+                        }
+
+                        tl.setSanctionBy(
+                                record.getCreatedBy()
+                        );
+
+                        if (record.getPaymentMode() != null) {
+
+                            tl.setSanctionPaymentMode(
+                                    String.valueOf(
+                                            record.getPaymentMode()
+                                    )
+                            );
+                        }
+
+                        if (record.getSanctionType() != null) {
+
+                            tl.setSanctionType(
+                                    String.valueOf(
+                                            record.getSanctionType()
+                                    )
+                            );
+                        }
+
+                        // =================================================
+                        // IFD
+                        // =================================================
+
+                        tl.setIfdNumber(
+                                record.getIfdNumber()
+                        );
+
+                        tl.setIfdDate(
+                                formatDate(
+                                        record.getIfdDate()
+                                )
+                        );
+
+                        tl.setBillStatus(
+                                record.getBillStatus()
+                        );
+
+                        // =================================================
+                        // BANK
+                        // =================================================
+
+                        tl.setBankAccount(
+                                record.getBankAccountNo()
+                        );
+
+                        tl.setIfscCode(
+                                record.getIfscCode()
+                        );
+
+                        // =================================================
+                        // AMOUNTS
+                        // =================================================
+
+                        if (record.getNetAmount() != null) {
+
+                            tl.setNetAmount(
+                                    record.getNetAmount()
+                                            .toString()
+                            );
+                        }
+
+                        if (record.getTotDeductionAmount() != null) {
+
+                            tl.setTotDeductionAmount(
+                                    record.getTotDeductionAmount()
+                                            .toString()
+                            );
+                        }
+
+                        // =================================================
+                        // PAYMENT
+                        // =================================================
+
+                        tl.setVendorCode(
+                                record.getPaymentPfmsUniqCode()
+                        );
+
+                        tl.setInvoiceNo(
+                                record.getInvoiceNo()
+                        );
+
+                        tl.setFinalRemarks(
+                                record.getRemarks()
+                        );
+
+                        tlList.add(tl);
+
+                        // =================================================
+                        // DEDUCTIONS
+                        // =================================================
+
+                        String lookupKey =
+                                safeTrim(record.getPaymentPfmsUniqCode())
+                                        + "_"
+                                        + record.getBemsId();
+                        if (totalBookings <= 10) {
+                            logger.info("DEBUG lookupKey='{}' | mapSize={} | sampleMapKeys={}",
+                                    lookupKey,
+                                    deductionsByKey.size(),
+                                    deductionsByKey.keySet().stream().limit(5).toList());
+                        }
+
+                        List<BeamsDeductions> deductions =
+                                beamsDeductionsRepository.findByPfmsUniqcodeAndBemsExpId(
+                                        record.getPaymentPfmsUniqCode(),
+                                        record.getBemsId()
+                                );
+
+                        for (BeamsDeductions d : deductions) {
+
+                            totalDeductions++;
+
+                            TlIfmsExpenditureDeduction ded = new TlIfmsExpenditureDeduction();
+                            ded.setDhId(BigDecimal.valueOf(d.getId()));
+                            ded.setWfoid(wfoId);
+                            ded.setDeductionHead(d.getObjhead());
+                            ded.setFunctionHead(d.getFunctionHead());
+                            ded.setDeductedAmount(d.getAmount());
+                            ded.setRate(d.getDedRate());
+                            ded.setDeductionAmount(d.getAmountDedCal());
+                            ded.setRemarks(d.getRemark());
+                            ded.setVendorId(String.valueOf(record.getId()));
+
+                            tlDeductionList.add(ded);
+                        }
+                        // =================================================
+                        // SAVE
+                        // =================================================
+
+                        if (tlList.size() >= SAVE_BATCH_SIZE) {
+
+                            savePfmsExpenditureBatch(
+                                    ttList,
+                                    tlList,
+                                    tlDeductionList
+                            );
+
+                            logger.info(
+                                    "Save batch completed | " +
+                                    "Fetched={} | TL={} | Deductions={}",
+                                    totalFetched,
+                                    totalBookings,
+                                    totalDeductions
+                            );
+
+                            ttList.clear();
+                            tlList.clear();
+                            tlDeductionList.clear();
+                        }
+                    }
+
+                } catch (Exception e) {
+
+                    failedGroups++;
+
+                    logger.error(
+                            "Error processing PFMS group={}",
+                            key,
+                            e
+                    );
+                }
+            }
+
+            // =========================================================
+            // SAVE REMAINING RECORDS
+            // =========================================================
+
+            if (!ttList.isEmpty()
+                    || !tlList.isEmpty()
+                    || !tlDeductionList.isEmpty()) {
+
+            	savePfmsExpenditureBatch1(
+                        ttList,
+                        tlList,
+                        tlDeductionList
+                );
+            }
+
+            // =========================================================
+            // RELEASE BATCH MEMORY
+            // =========================================================
+
+            ttList.clear();
+            tlList.clear();
+            tlDeductionList.clear();
+
+            grouped.clear();
+
+            deductionsByKey.clear();
+            allDeductions.clear();
+            pfmsUniqCodes.clear();
+
+            // =========================================================
+            // MOVE TO NEXT 2000 RECORDS
+            // =========================================================
+
+            lastId = currentBatchLastId;
+
+            logger.info(
+                    "Batch completed | Moving lastId to {}",
+                    lastId
+            );
+
+            // Explicitly allow GC to reclaim the current batch.
+            // Do NOT call System.gc() here.
+        }
+
+        // =============================================================
+        // FINAL LOG
+        // =============================================================
+
+        logger.info("==============================================");
+        logger.info("PFMS EXPENDITURE MIGRATION COMPLETED");
+        logger.info("Total Source Records : {}", totalFetched);
+        logger.info("Total Parent Groups  : {}", totalGroups);
+        logger.info("Total TL Records     : {}", totalBookings);
+        logger.info("Total Deductions     : {}", totalDeductions);
+        logger.info("Groups Failed        : {}", failedGroups);
+        logger.info("==============================================");
+    }
+    
+    private String safeTrim(String s) {
+        return s == null ? "" : s.trim();
+    }
+    
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void savePfmsExpenditureBatch1(
+            List<TtIfmsExpenditureBillDetails> ttList,
+            List<TlIfmsExpenditureBillDtl> tlList,
+            List<TlIfmsExpenditureDeduction> deductionList) {
+
+        if (!ttList.isEmpty()) {
+            ttIfmsExpenditureBillDetailsRepository.saveAll(ttList);
+        }
+
+        if (!tlList.isEmpty()) {
+            tlIfmsExpenditureBillDtlRepository.saveAll(tlList);
+        }
+
+        if (!deductionList.isEmpty()) {
+            tlIfmsExpenditureDeductionRepository.saveAll(deductionList);
+        }
+
+        entityManager.flush();
+        entityManager.clear();
+    }
+    
+
+
+    public void migratePfmsExpenditureData3() {
+
+        logger.info("==============================================");
+        logger.info("BEAMS TO IFMS PFMS EXPENDITURE MIGRATION STARTED");
+        logger.info("==============================================");
+
+        long lastId = 0L;
+
+        long totalFetched = 0L;
+        long totalBookings = 0L;
+        long totalGroups = 0L;
+        long failedGroups = 0L;
+
+        int sequence = 1;
+
+        while (true) {
+
+            logger.info("Fetching batch | lastId={} | batchSize={}", lastId, FETCH_BATCH_SIZE);
+
+            // =========================================================
+            // FETCH ONLY 2000 RECORDS
+            // =========================================================
+
+            List<PfmsExpenditureProjection> records =
+                    beamsExpBookingRepository.findPfmsBookingsBatch(lastId, FETCH_BATCH_SIZE);
+
+            if (records == null || records.isEmpty()) {
+                logger.info("No more records found.");
+                break;
+            }
+
+            totalFetched += records.size();
+
+            logger.info("Fetched {} records | Total fetched={}", records.size(), totalFetched);
+
+            long currentBatchLastId = records.get(records.size() - 1).getId();
+
+            logger.info("Current batch ID range: {} -> {}", records.get(0).getId(), currentBatchLastId);
+
+            // =========================================================
+            // GROUP ONLY CURRENT 2000 RECORDS
+            // =========================================================
+
+            Map<PfmsGroupKey, List<PfmsExpenditureProjection>> grouped =
+                    records.stream()
+                            .collect(Collectors.groupingBy(
+                                    PfmsGroupKey::of,
+                                    LinkedHashMap::new,
+                                    Collectors.toList()
+                            ));
+
+            logger.info("Parent groups in current batch={}", grouped.size());
+
+            records = null;
+
+            // =========================================================
+            // BATCH ENTITY LISTS
+            // =========================================================
+
+            List<TtIfmsExpenditureBillDetails> ttList = new ArrayList<>(SAVE_BATCH_SIZE);
+            List<TlIfmsExpenditureBillDtl> tlList = new ArrayList<>(SAVE_BATCH_SIZE);
+
+            // =========================================================
+            // PROCESS GROUPS
+            // =========================================================
+
+            for (Map.Entry<PfmsGroupKey, List<PfmsExpenditureProjection>> entry : grouped.entrySet()) {
+
+                PfmsGroupKey key = entry.getKey();
+                List<PfmsExpenditureProjection> groupRecords = entry.getValue();
+
+                totalGroups++;
+
+                try {
+
+                    logger.debug("Processing Group={} | Records={}", key, groupRecords.size());
+
+                    PfmsExpenditureProjection representative = groupRecords.get(0);
+
+                    String wfoId = generatePfmsWfoId(representative.getId());
+
+                    FinancialYearIFMS fin = financialYearRepo.findByYear(key.finyear());
+
+                    String finId = null;
+
+                    if (fin != null && fin.getFinId() != null) {
+                        finId = String.valueOf(fin.getFinId());
+                    }
+
+                    //---------------- TT ----------------
+
+                    TtIfmsExpenditureBillDetails tt = new TtIfmsExpenditureBillDetails();
+
+                    tt.setWfoid(wfoId);
+                    tt.setFinId(finId);
+
+                    tt.setGrantNo(key.grantNo());
+                    tt.setMajorhdCode(key.majorhdCode());
+                    tt.setSubmajorhdCode(key.submajorhdCode());
+                    tt.setMinorhdCode(key.minorhdCode());
+                    tt.setSubhdCode(key.subhdCode());
+                    tt.setDetailHead(key.detailhdCode());
+                    tt.setBudgetCategory(key.budgetCat());
+                    tt.setDdoName(key.ddoCode());
+                    tt.setOfficeId(key.ddoCode());
+                    tt.setEmpgId(key.groupId());
+
+                    tt.setCreatedOn(representative.getBillDate());
+                    tt.setCreatedId(representative.getExpCreatedId());
+                    tt.setExpenditureType("ePayment");
+
+                    if (representative.getParentDdoCode() != null
+                            && !representative.getParentDdoCode().trim().isEmpty()) {
+                        try {
+                            tt.setParentDdoCode(new BigDecimal(representative.getParentDdoCode().trim()));
+                        } catch (NumberFormatException e) {
+                            logger.warn("Invalid parentDdoCode={} | group={}",
+                                    representative.getParentDdoCode(), key);
+                        }
+                    }
+
+                    String expAppNo = String.format(
+                            "EXP/BILL/PFMS/%s/%06d",
+                            key.finyear(),
+                            sequence++);
+
+                    tt.setExpAppNo(expAppNo);
+
+                    ttList.add(tt);
+
+                    //---------------- TL ----------------
+
+                    for (PfmsExpenditureProjection record : groupRecords) {
+
+                        totalBookings++;
+
+                        TlIfmsExpenditureBillDtl tl = new TlIfmsExpenditureBillDtl();
+
+                        tl.setExpenditureId(record.getId());
+                        tl.setWfoid(wfoId);
+
+                        tl.setObjCode(record.getObjCode());
+                        tl.setSubObjCode(record.getSubobjCode());
+                        tl.setSubSubobjCode(record.getSubSubobjCode());
+
+                        tl.setBillNumber(record.getBillNo());
+                        tl.setBillDate(formatDate(record.getBillDate()));
+
+                        tl.setFinId(finId);
+
+                        tl.setGrantNo(record.getGrantNo());
+                        tl.setMajorhdCode(record.getMajorhdCode());
+                        tl.setSubmajorhdCode(record.getSubmajorhdCode());
+                        tl.setMinorhdCode(record.getMinorhdCode());
+                        tl.setSubhdCode(record.getSubhdCode());
+                        tl.setDetailHead(record.getDetailhdCode());
+                        tl.setDdoName(record.getDdoCode());
+                        tl.setOfficeId(record.getParentDdoCode());
+                        tl.setBudgetCategory(record.getBudgetCat());
+                        tl.setRemarks(record.getRemarkF());
+                        tl.setExpenseType(record.getBookingtype());
+                        tl.setEmpgId(record.getGroupId());
+
+                        tl.setCreatedOn(record.getBillDate());
+                        tl.setParentDdoCode(record.getParentDdoCode());
+                        tl.setPfmsStatus("Y");
+
+                        BigDecimal billAmount = record.getExpF() != null
+                                ? record.getExpF()
+                                : record.getExpA() != null
+                                    ? record.getExpA()
+                                    : record.getExpI();
+
+                        if (billAmount != null) {
+                            tl.setBillAmountEsi(billAmount);
+                        }
+
+                        tl.setSanctionNo(record.getSanctionNo());
+                        tl.setSanctionDate(formatDate(record.getSanctionDate()));
+
+                        if (record.getSanctionAmount() != null) {
+                            tl.setSanctionAmount(record.getSanctionAmount().toString());
+                        }
+
+                        tl.setSanctionBy(record.getCreatedBy());
+
+                        if (record.getPaymentMode() != null) {
+                            tl.setSanctionPaymentMode(String.valueOf(record.getPaymentMode()));
+                        }
+
+                        if (record.getSanctionType() != null) {
+                            tl.setSanctionType(String.valueOf(record.getSanctionType()));
+                        }
+
+                        tl.setIfdNumber(record.getIfdNumber());
+                        tl.setIfdDate(formatDate(record.getIfdDate()));
+                        tl.setBillStatus(record.getBillStatus());
+
+                        tl.setBankAccount(record.getBankAccountNo());
+                        tl.setIfscCode(record.getIfscCode());
+
+                        if (record.getNetAmount() != null) {
+                            tl.setNetAmount(record.getNetAmount().toString());
+                        }
+
+                        if (record.getTotDeductionAmount() != null) {
+                            tl.setTotDeductionAmount(record.getTotDeductionAmount().toString());
+                        }
+
+                        tl.setVendorCode(record.getPaymentPfmsUniqCode());
+                        tl.setInvoiceNo(record.getInvoiceNo());
+                        tl.setFinalRemarks(record.getRemarks());
+
+                        tlList.add(tl);
+
+                        // =================================================
+                        // SAVE
+                        // =================================================
+
+                        if (tlList.size() >= SAVE_BATCH_SIZE) {
+
+                            savePfmsExpenditureBatch2(ttList, tlList);
+
+                            logger.info("Save batch completed | Fetched={} | TL={}",
+                                    totalFetched, totalBookings);
+
+                            ttList.clear();
+                            tlList.clear();
+                        }
+                    }
+
+                } catch (Exception e) {
+
+                    failedGroups++;
+                    logger.error("Error processing PFMS group={}", key, e);
+                }
+            }
+
+            // =========================================================
+            // SAVE REMAINING RECORDS
+            // =========================================================
+
+            if (!ttList.isEmpty() || !tlList.isEmpty()) {
+            	savePfmsExpenditureBatch2(ttList, tlList);
+            }
+
+            ttList.clear();
+            tlList.clear();
+            grouped.clear();
+
+            lastId = currentBatchLastId;
+
+            logger.info("Batch completed | Moving lastId to {}", lastId);
+        }
+
+        // =============================================================
+        // FINAL LOG
+        // =============================================================
+
+        logger.info("==============================================");
+        logger.info("PFMS EXPENDITURE MIGRATION COMPLETED");
+        logger.info("Total Source Records : {}", totalFetched);
+        logger.info("Total Parent Groups  : {}", totalGroups);
+        logger.info("Total TL Records     : {}", totalBookings);
+        logger.info("Groups Failed        : {}", failedGroups);
+        logger.info("==============================================");
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void savePfmsExpenditureBatch2(
+            List<TtIfmsExpenditureBillDetails> ttList,
+            List<TlIfmsExpenditureBillDtl> tlList) {
+
+        if (!ttList.isEmpty()) {
+            ttIfmsExpenditureBillDetailsRepository.saveAll(ttList);
+        }
+
+        if (!tlList.isEmpty()) {
+            tlIfmsExpenditureBillDtlRepository.saveAll(tlList);
+        }
+
+        entityManager.flush();
+        entityManager.clear();
+    }
 
     private String generatePfmsWfoId(Long bookingId) {
 
@@ -10825,7 +12806,7 @@ public void migrateBudgetData() {
         String random =
                 String.valueOf(ThreadLocalRandom.current().nextInt(100, 999));
 
-        return "EXPENDITUREPFMS" + timestamp + bookingId + random;
+        return "EXPENDITURE" + timestamp + bookingId + random;
     }
     
     @Autowired 
@@ -11194,14 +13175,15 @@ public void migrateBudgetData() {
                                 : new BigDecimal(data.getParentDdoCode()));
 
                 tt.setCreatedOn(new Date());
-
+                tt.setEmpgId(data.getGroupId());
                 String expAppNo =
                         String.format("EXP/GEMS/%s/%06d",
                                 data.getFinyear(),
                                 sequence++);
 
                 tt.setExpAppNo(expAppNo);
-
+                tt.setCreatedId(data.getExpCreatedId());
+                
                 ttList.add(tt);
 
                 //---------------- TL ----------------//
@@ -11237,9 +13219,9 @@ public void migrateBudgetData() {
                 tl.setOfficeId(data.getDdoCode());
 
                 tl.setBudgetCategory(data.getBudgetCat());
-
+                tl.setExpenseType(data.getBookingtype());
                 tl.setBillType(data.getBillType());
-
+                tl.setEmpgId(data.getGroupId());
                 tl.setSanctionNo(data.getSanctionNo());
                 tl.setSanctionDate(formatDate(data.getSanctionDate()));
 
@@ -11262,7 +13244,7 @@ public void migrateBudgetData() {
 
                 tl.setIfdNumber(data.getIfdNumber());
                 tl.setIfdDate(formatDate(data.getIfdDate()));
-
+                tl.setCreatedOn(data.getPfmsBillDate());
                 tl.setBillStatus(data.getBillStatus());
 
                 tlList.add(tl);
@@ -11627,8 +13609,6 @@ public void migrateBudgetData() {
     @Autowired
     private BeamsBudgetAdditionalRepository beamsBudgetAdditionalRepository;
 
- //   private static final int BATCH_SIZE = 1000;
-
     @Transactional
     public void migrateBeamsBudgetAdditional(MultipartFile file) throws Exception {
 
@@ -11639,17 +13619,32 @@ public void migrateBudgetData() {
             Sheet sheet = workbook.getSheetAt(0);
             DataFormatter formatter = new DataFormatter();
 
-            List<BeamsBudgetAdditional> batch = new ArrayList<>();
+            List<BeamsBudgetAdditional> batch = new ArrayList<>(BATCH_SIZE);
 
+            int lastRowNum = sheet.getLastRowNum();
             int total = 0;
+            int blankRowsSkipped = 0;
             int successCount = 0;
             int errorCount = 0;
 
-            for (int i = 1; i <= sheet.getLastRowNum(); i++) {
+            logger.info("=================================================");
+            logger.info("BEAMS_BUDGET_ADDITIONAL MIGRATION STARTED");
+            logger.info("Sheet Last Row Num (0-indexed) : {}", lastRowNum);
+            logger.info("=================================================");
+
+            for (int i = 1; i <= lastRowNum; i++) {
 
                 Row row = sheet.getRow(i);
 
                 if (row == null) {
+                    blankRowsSkipped++;
+                    continue;
+                }
+
+                // Treat a row as genuinely blank if every cell in it is empty —
+                // avoids counting truly empty trailing rows as "total" data rows.
+                if (isRowEffectivelyBlank(row)) {
+                    blankRowsSkipped++;
                     continue;
                 }
 
@@ -11659,70 +13654,139 @@ public void migrateBudgetData() {
 
                     BeamsBudgetAdditional budget = new BeamsBudgetAdditional();
 
-                    budget.setFinyear(formatter.formatCellValue(row.getCell(0)));
-                    budget.setSectionCode(formatter.formatCellValue(row.getCell(1)));
-                    budget.setGrantNo(formatter.formatCellValue(row.getCell(2)));
-                    budget.setMajorhdCode(formatter.formatCellValue(row.getCell(3)));
-                    budget.setSubmajorhdCode(formatter.formatCellValue(row.getCell(4)));
-                    budget.setMinorhdCode(formatter.formatCellValue(row.getCell(5)));
-                    budget.setSubhdCode(formatter.formatCellValue(row.getCell(6)));
-                    budget.setDetailhdCode(formatter.formatCellValue(row.getCell(7)));
-                    budget.setBudgetCat(formatter.formatCellValue(row.getCell(8)));
-                    budget.setDdoCode(formatter.formatCellValue(row.getCell(9)));
-                    budget.setGroupId(formatter.formatCellValue(row.getCell(10)));
-                    budget.setBudgetType(formatter.formatCellValue(row.getCell(11)));
-                    budget.setObjCode(formatter.formatCellValue(row.getCell(12)));
-                    budget.setSubobjCode(formatter.formatCellValue(row.getCell(13)));
-                    budget.setSubSubobjCode(formatter.formatCellValue(row.getCell(14)));
+                    // =====================================================
+                    // BASIC DETAILS
+                    // =====================================================
 
-                    budget.setBudgetDdo(parseBigDecimal(formatter.formatCellValue(row.getCell(15)), i, "budget_ddo"));
-                    budget.setRemarkDdo(formatter.formatCellValue(row.getCell(16)));
+                    budget.setFinyear(safeString(formatter.formatCellValue(row.getCell(0))));
+                    budget.setSectionCode(safeString(formatter.formatCellValue(row.getCell(1))));
+                    budget.setGrantNo(safeString(formatter.formatCellValue(row.getCell(2))));
+                    budget.setMajorhdCode(safeString(formatter.formatCellValue(row.getCell(3))));
+                    budget.setSubmajorhdCode(safeString(formatter.formatCellValue(row.getCell(4))));
+                    budget.setMinorhdCode(safeString(formatter.formatCellValue(row.getCell(5))));
+                    budget.setSubhdCode(safeString(formatter.formatCellValue(row.getCell(6))));
+                    budget.setDetailhdCode(safeString(formatter.formatCellValue(row.getCell(7))));
+                    budget.setBudgetCat(safeString(formatter.formatCellValue(row.getCell(8))));
+                    budget.setDdoCode(safeString(formatter.formatCellValue(row.getCell(9))));
+                    budget.setGroupId(safeString(formatter.formatCellValue(row.getCell(10))));
+                    budget.setBudgetType(safeString(formatter.formatCellValue(row.getCell(11))));
 
-                    budget.setBudgetHo(parseBigDecimal(formatter.formatCellValue(row.getCell(17)), i, "budget_ho"));
-                    budget.setRemarkHo(formatter.formatCellValue(row.getCell(18)));
+                    // =====================================================
+                    // OBJECT HEAD
+                    // =====================================================
 
-                    budget.setAdBudgetI(parseBigDecimal(formatter.formatCellValue(row.getCell(19)), i, "ad_budget_I"));
-                    budget.setRemarkI(formatter.formatCellValue(row.getCell(20)));
+                    budget.setObjCode(safeString(formatter.formatCellValue(row.getCell(12))));
+                    budget.setSubobjCode(safeString(formatter.formatCellValue(row.getCell(13))));
+                    budget.setSubSubobjCode(safeString(formatter.formatCellValue(row.getCell(14))));
 
-                    budget.setAdBudgetA(parseBigDecimal(formatter.formatCellValue(row.getCell(21)), i, "ad_budget_A"));
-                    budget.setRemarkA(formatter.formatCellValue(row.getCell(22)));
+                    // =====================================================
+                    // BUDGET DDO
+                    // =====================================================
 
-                    budget.setAdBudgetF(parseBigDecimal(formatter.formatCellValue(row.getCell(23)), i, "ad_budget_F"));
-                    budget.setRemarkF(formatter.formatCellValue(row.getCell(24)));
+                    budget.setBudgetDdo(
+                            parseBigDecimal(safeString(formatter.formatCellValue(row.getCell(15))), i, "budget_ddo")
+                    );
+                    budget.setRemarkDdo(safeString(formatter.formatCellValue(row.getCell(16))));
 
-                    budget.setFlagA(parseBoolean(formatter.formatCellValue(row.getCell(25))));
-                    budget.setFlagF(parseBoolean(formatter.formatCellValue(row.getCell(26))));
+                    // =====================================================
+                    // BUDGET HO
+                    // =====================================================
 
-                    budget.setAllottedId(formatter.formatCellValue(row.getCell(27)));
-                    budget.setSanctionLatterno(formatter.formatCellValue(row.getCell(28)));
+                    budget.setBudgetHo(
+                            parseBigDecimal(safeString(formatter.formatCellValue(row.getCell(17))), i, "budget_ho")
+                    );
+                    budget.setRemarkHo(safeString(formatter.formatCellValue(row.getCell(18))));
 
-                    if (row.getCell(29) != null &&
-                            row.getCell(29).getCellType() == CellType.NUMERIC) {
-                        budget.setSanctionDate(
-                                getSafeDateCellValue(row.getCell(29), i, "sanction_date"));
+                    // =====================================================
+                    // ADDITIONAL BUDGET I
+                    // =====================================================
+
+                    budget.setAdBudgetI(
+                            parseBigDecimal(safeString(formatter.formatCellValue(row.getCell(19))), i, "ad_budget_I")
+                    );
+                    budget.setRemarkI(safeString(formatter.formatCellValue(row.getCell(20))));
+
+                    // =====================================================
+                    // ADDITIONAL BUDGET A
+                    // =====================================================
+
+                    budget.setAdBudgetA(
+                            parseBigDecimal(safeString(formatter.formatCellValue(row.getCell(21))), i, "ad_budget_A")
+                    );
+                    budget.setRemarkA(safeString(formatter.formatCellValue(row.getCell(22))));
+
+                    // =====================================================
+                    // ADDITIONAL BUDGET F
+                    // =====================================================
+
+                    budget.setAdBudgetF(
+                            parseBigDecimal(safeString(formatter.formatCellValue(row.getCell(23))), i, "ad_budget_F")
+                    );
+                    budget.setRemarkF(safeString(formatter.formatCellValue(row.getCell(24))));
+
+                    // =====================================================
+                    // FLAGS
+                    // =====================================================
+
+                    budget.setFlagA(parseBoolean(safeString(formatter.formatCellValue(row.getCell(25)))));
+                    budget.setFlagF(parseBoolean(safeString(formatter.formatCellValue(row.getCell(26)))));
+
+                    // =====================================================
+                    // ALLOTMENT
+                    // =====================================================
+
+                    budget.setAllottedId(safeString(formatter.formatCellValue(row.getCell(27))));
+                    budget.setSanctionLatterNo(safeString(formatter.formatCellValue(row.getCell(28))));
+
+                    // =====================================================
+                    // SANCTION DATE
+                    // =====================================================
+
+                    Cell dateCell = row.getCell(29);
+                    if (dateCell != null
+                            && dateCell.getCellType() == CellType.NUMERIC
+                            && DateUtil.isCellDateFormatted(dateCell)) {
+                        budget.setSanctionDate(getSafeDateCellValue1(dateCell, i, "sanction_date"));
                     }
 
-                    budget.setAllocationType(formatter.formatCellValue(row.getCell(30)));
+                    // =====================================================
+                    // ALLOCATION TYPE
+                    // =====================================================
+
+                    budget.setAllocationType(safeString(formatter.formatCellValue(row.getCell(30))));
+
+                    // =====================================================
+                    // ADD TO BATCH
+                    // =====================================================
 
                     batch.add(budget);
 
+                    // =====================================================
+                    // SAVE BATCH
+                    // =====================================================
+
                     if (batch.size() >= BATCH_SIZE) {
 
-                        successCount += saveBatch(batch);
-                        errorCount += batch.size() - saveBatch(batch);
+                        int inserted = saveBatch(batch);
+
+                        successCount += inserted;
+                        errorCount += (batch.size() - inserted);
+
+                        logger.info("Processed {} rows so far | Inserted={} | Failed={}",
+                                total, successCount, errorCount);
 
                         batch.clear();
-
-                        logger.info("Processed {} rows", total);
                     }
 
                 } catch (Exception e) {
-
                     errorCount++;
-
                     logger.error("Error reading Excel row {} : {}", i + 1, e.getMessage(), e);
                 }
             }
+
+            // =============================================================
+            // SAVE REMAINING
+            // =============================================================
 
             if (!batch.isEmpty()) {
 
@@ -11734,57 +13798,100 @@ public void migrateBudgetData() {
                 batch.clear();
             }
 
+            // =============================================================
+            // FINAL LOG — self-consistency check baked directly into the log
+            // =============================================================
+
+            int accountedFor = successCount + errorCount;
+
             logger.info("=================================================");
             logger.info("Migration Completed");
-            logger.info("Total Rows   : {}", total);
-            logger.info("Inserted     : {}", successCount);
-            logger.info("Failed       : {}", errorCount);
+            logger.info("Sheet Last Row Num (0-indexed) : {}", lastRowNum);
+            logger.info("Blank/Skipped Rows             : {}", blankRowsSkipped);
+            logger.info("Total Data Rows Processed      : {}", total);
+            logger.info("Inserted                       : {}", successCount);
+            logger.info("Failed                         : {}", errorCount);
+            logger.info("Accounted For (Inserted+Failed) : {}", accountedFor);
+
+            if (accountedFor != total) {
+                logger.error("MISMATCH DETECTED: total({}) != inserted({}) + failed({}). " +
+                        "There is a bug causing rows to be silently dropped without being counted.",
+                        total, successCount, errorCount);
+            } else {
+                logger.info("Counts are consistent — every processed row is accounted for.");
+            }
+
             logger.info("=================================================");
 
         } finally {
-
             workbook.close();
         }
+    }
+
+    /**
+     * Returns true if every cell in the row is null, blank, or whitespace-only.
+     * Prevents counting truly empty Excel rows (common trailing rows) as real data rows.
+     */
+    private boolean isRowEffectivelyBlank(Row row) {
+        DataFormatter formatter = new DataFormatter();
+        for (int c = 0; c < row.getLastCellNum(); c++) {
+            Cell cell = row.getCell(c);
+            if (cell != null) {
+                String value = formatter.formatCellValue(cell);
+                if (value != null && !value.trim().isEmpty()) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Treats null, blank/whitespace-only strings, and the literal text "NULL"
+     * (common in exported/CSV-derived Excel data) as an actual null,
+     * so downstream parsing doesn't choke on them or store garbage text.
+     */
+    private String safeString(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        if (trimmed.isEmpty() || trimmed.equalsIgnoreCase("NULL")) {
+            return null;
+        }
+        return trimmed;
     }
 
     private int saveBatch(List<BeamsBudgetAdditional> batch) {
 
         try {
-
             beamsBudgetAdditionalRepository.saveAll(batch);
             beamsBudgetAdditionalRepository.flush();
-
             return batch.size();
 
         } catch (Exception ex) {
 
-            logger.error("Batch failed. Saving one by one...", ex);
+            logger.error("Batch failed. Saving records one by one...", ex);
 
             int inserted = 0;
 
             for (BeamsBudgetAdditional budget : batch) {
-
                 try {
-
-                    beamsBudgetAdditionalRepository.save(budget);
-
+                    beamsBudgetAdditionalRepository.saveAndFlush(budget);
                     inserted++;
-
                 } catch (Exception e) {
-
                     logger.error(
-                            "Failed Record -> FinYear={} DDO={} AllottedId={} ObjCode={} SubObjCode={} Reason={}",
+                            "Failed Record -> FinYear={} | DDO={} | AllottedId={} | ObjCode={} | SubObjCode={} | Reason={}",
                             budget.getFinyear(),
                             budget.getDdoCode(),
                             budget.getAllottedId(),
                             budget.getObjCode(),
                             budget.getSubobjCode(),
-                            e.getMessage());
-
+                            e.getMessage(),
+                            e
+                    );
                 }
             }
-
-            beamsBudgetAdditionalRepository.flush();
 
             return inserted;
         }
@@ -11796,14 +13903,7 @@ public void migrateBudgetData() {
             return null;
         }
 
-        value = value.trim();
-
-        if (value.isEmpty()) {
-            return null;
-        }
-
         switch (value.toLowerCase()) {
-
             case "1":
             case "true":
             case "yes":
@@ -11817,7 +13917,25 @@ public void migrateBudgetData() {
                 return false;
 
             default:
+                logger.warn("Unknown boolean value: {}", value);
                 return null;
+        }
+    }
+
+    private LocalDateTime getSafeDateCellValue1(Cell cell, int rowNumber, String columnName) {
+
+        try {
+            if (cell == null || cell.getCellType() != CellType.NUMERIC) {
+                return null;
+            }
+            if (!DateUtil.isCellDateFormatted(cell)) {
+                return null;
+            }
+            return cell.getLocalDateTimeCellValue();
+
+        } catch (Exception e) {
+            logger.warn("Invalid date | Row={} | Column={}", rowNumber + 1, columnName, e);
+            return null;
         }
     }
     
@@ -11834,7 +13952,8 @@ public void migrateBudgetData() {
             Sheet sheet = workbook.getSheetAt(0);
             DataFormatter formatter = new DataFormatter();
 
-            List<BranchBudgetAdditional> batch = new ArrayList<>();
+            List<BranchBudgetAdditional> batch =
+                    new ArrayList<>(BATCH_SIZE);
 
             int total = 0;
             int successCount = 0;
@@ -11852,68 +13971,294 @@ public void migrateBudgetData() {
 
                 try {
 
-                    BranchBudgetAdditional budget = new BranchBudgetAdditional();
+                    BranchBudgetAdditional branchBudget =
+                            new BranchBudgetAdditional();
 
-                    budget.setFinyear(formatter.formatCellValue(row.getCell(0)));
-                    budget.setSectionCode(formatter.formatCellValue(row.getCell(1)));
-                    budget.setGrantNo(formatter.formatCellValue(row.getCell(2)));
-                    budget.setMajorhdCode(formatter.formatCellValue(row.getCell(3)));
-                    budget.setSubmajorhdCode(formatter.formatCellValue(row.getCell(4)));
-                    budget.setMinorhdCode(formatter.formatCellValue(row.getCell(5)));
-                    budget.setSubhdCode(formatter.formatCellValue(row.getCell(6)));
-                    budget.setDetailhdCode(formatter.formatCellValue(row.getCell(7)));
-                    budget.setBudgetCat(formatter.formatCellValue(row.getCell(8)));
-                    budget.setDdoCode(formatter.formatCellValue(row.getCell(9)));
-                    budget.setGroupId(formatter.formatCellValue(row.getCell(10)));
-                    budget.setBudgetType(formatter.formatCellValue(row.getCell(11)));
-                    budget.setObjCode(formatter.formatCellValue(row.getCell(12)));
-                    budget.setSubobjCode(formatter.formatCellValue(row.getCell(13)));
+                    // =====================================================
+                    // BASIC DETAILS
+                    // =====================================================
 
-                    budget.setRemarkF(formatter.formatCellValue(row.getCell(14)));
-                    budget.setBudgetF(parseBigDecimal(formatter.formatCellValue(row.getCell(15)), i, "budget_F"));
+                    branchBudget.setFinyear(
+                            formatter.formatCellValue(row.getCell(0)).trim()
+                    );
 
-                    budget.setSubSubobjCode(formatter.formatCellValue(row.getCell(16)));
-                    budget.setBudget(parseBigDecimal(formatter.formatCellValue(row.getCell(17)), i, "budget"));
-                    budget.setRemark(formatter.formatCellValue(row.getCell(18)));
+                    branchBudget.setSectionCode(
+                            formatter.formatCellValue(row.getCell(1)).trim()
+                    );
 
-                    budget.setAllottedId(formatter.formatCellValue(row.getCell(19)));
-                    budget.setSanctionLatterno(formatter.formatCellValue(row.getCell(20)));
+                    branchBudget.setGrantNo(
+                            formatter.formatCellValue(row.getCell(2)).trim()
+                    );
 
-                    if (row.getCell(21) != null
-                            && row.getCell(21).getCellType() == CellType.NUMERIC) {
-                        budget.setSanctionDate(getSafeDateCellValue(row.getCell(21), i, "sanction_date"));
+                    branchBudget.setMajorhdCode(
+                            formatter.formatCellValue(row.getCell(3)).trim()
+                    );
+
+                    branchBudget.setSubmajorhdCode(
+                            formatter.formatCellValue(row.getCell(4)).trim()
+                    );
+
+                    branchBudget.setMinorhdCode(
+                            formatter.formatCellValue(row.getCell(5)).trim()
+                    );
+
+                    branchBudget.setSubhdCode(
+                            formatter.formatCellValue(row.getCell(6)).trim()
+                    );
+
+                    branchBudget.setDetailhdCode(
+                            formatter.formatCellValue(row.getCell(7)).trim()
+                    );
+
+                    branchBudget.setBudgetCat(
+                            formatter.formatCellValue(row.getCell(8)).trim()
+                    );
+
+                    branchBudget.setDdoCode(
+                            formatter.formatCellValue(row.getCell(9)).trim()
+                    );
+
+                    branchBudget.setGroupId(
+                            formatter.formatCellValue(row.getCell(10)).trim()
+                    );
+
+                    branchBudget.setBudgetType(
+                            formatter.formatCellValue(row.getCell(11)).trim()
+                    );
+
+                    // =====================================================
+                    // OBJECT HEAD
+                    // =====================================================
+
+                    branchBudget.setObjCode(
+                            formatter.formatCellValue(row.getCell(12)).trim()
+                    );
+
+                    branchBudget.setSubobjCode(
+                            formatter.formatCellValue(row.getCell(13)).trim()
+                    );
+
+                    branchBudget.setRemarkF(
+                            formatter.formatCellValue(row.getCell(14)).trim()
+                    );
+
+                    // =====================================================
+                    // BUDGET F
+                    // =====================================================
+
+                    branchBudget.setBudgetF(
+                            parseBigDecimal(
+                                    formatter.formatCellValue(row.getCell(15)),
+                                    i,
+                                    "budget_F"
+                            )
+                    );
+
+                    // =====================================================
+                    // SUB SUB OBJECT
+                    // =====================================================
+
+                    branchBudget.setSubSubobjCode(
+                            formatter.formatCellValue(row.getCell(16)).trim()
+                    );
+
+                    // =====================================================
+                    // BUDGET
+                    // =====================================================
+
+                    branchBudget.setBudget(
+                            parseBigDecimal(
+                                    formatter.formatCellValue(row.getCell(17)),
+                                    i,
+                                    "budget"
+                            )
+                    );
+
+                    // =====================================================
+                    // REMARK
+                    // =====================================================
+
+                    branchBudget.setRemark(
+                            formatter.formatCellValue(row.getCell(18)).trim()
+                    );
+
+                    // =====================================================
+                    // ALLOTMENT
+                    // =====================================================
+
+                    branchBudget.setAllottedId(
+                            formatter.formatCellValue(row.getCell(19)).trim()
+                    );
+
+                    branchBudget.setSanctionLatterNo(
+                            formatter.formatCellValue(row.getCell(20)).trim()
+                    );
+
+                    // =====================================================
+                    // SANCTION DATE
+                    // =====================================================
+
+                    Cell dateCell = row.getCell(21);
+
+                    if (dateCell != null) {
+
+                        if (dateCell.getCellType() == CellType.NUMERIC
+                                && DateUtil.isCellDateFormatted(dateCell)) {
+
+                            branchBudget.setSanctionDate(
+                                    getSafeDateCellValue1(
+                                            dateCell,
+                                            i,
+                                            "sanction_date"
+                                    )
+                            );
+                        }
                     }
 
-                    budget.setParentDdoCode(formatter.formatCellValue(row.getCell(22)));
-                    budget.setAllocationType(formatter.formatCellValue(row.getCell(23)));
+                    // =====================================================
+                    // PARENT DDO CODE
+                    // =====================================================
 
-                    batch.add(budget);
-                    successCount++;
+                    branchBudget.setParentDdoCode(
+                            formatter.formatCellValue(row.getCell(22)).trim()
+                    );
 
-                    if (batch.size() == BATCH_SIZE) {
-                        branchBudgetAdditionalRepository.saveAll(batch);
+                    // =====================================================
+                    // ALLOCATION TYPE
+                    // =====================================================
+
+                    branchBudget.setAllocationType(
+                            formatter.formatCellValue(row.getCell(23)).trim()
+                    );
+
+                    // =====================================================
+                    // ADD TO BATCH
+                    // =====================================================
+
+                    batch.add(branchBudget);
+
+                    // =====================================================
+                    // SAVE BATCH
+                    // =====================================================
+
+                    if (batch.size() >= BATCH_SIZE) {
+
+                        int inserted = saveBranchBudgetBatch(batch);
+
+                        successCount += inserted;
+                        errorCount += batch.size() - inserted;
+
+                        logger.info(
+                                "Processed {} rows | Inserted={} | Failed={}",
+                                total,
+                                successCount,
+                                errorCount
+                        );
+
                         batch.clear();
-                        logger.info("Inserted {} records", successCount);
                     }
 
                 } catch (Exception e) {
+
                     errorCount++;
-                    logger.error("Error processing row {} : {}", i + 1, e.getMessage(), e);
+
+                    logger.error(
+                            "Error reading Excel row {} : {}",
+                            i + 1,
+                            e.getMessage(),
+                            e
+                    );
                 }
             }
 
+            // =============================================================
+            // SAVE REMAINING
+            // =============================================================
+
             if (!batch.isEmpty()) {
-                branchBudgetAdditionalRepository.saveAll(batch);
+
+                int inserted = saveBranchBudgetBatch(batch);
+
+                successCount += inserted;
+                errorCount += batch.size() - inserted;
+
                 batch.clear();
             }
 
-            logger.info("Migration Completed. Total Rows = {} | Success = {} | Errors = {}",
-                    total, successCount, errorCount);
+            // =============================================================
+            // FINAL LOG
+            // =============================================================
+
+            logger.info("=================================================");
+            logger.info("BranchBudgetAdditional Migration Completed");
+            logger.info("Total Rows   : {}", total);
+            logger.info("Inserted     : {}", successCount);
+            logger.info("Failed       : {}", errorCount);
+            logger.info("=================================================");
 
         } finally {
+
             workbook.close();
         }
     }
+    
+    private int saveBranchBudgetBatch(
+            List<BranchBudgetAdditional> batch) {
+
+        try {
+
+        	branchBudgetAdditionalRepository.saveAll(batch);
+        	branchBudgetAdditionalRepository.flush();
+
+            return batch.size();
+
+        } catch (Exception ex) {
+
+            logger.error(
+                    "BranchBudgetAdditional batch failed. " +
+                    "Saving records one by one...",
+                    ex
+            );
+
+            int inserted = 0;
+
+            for (BranchBudgetAdditional budget : batch) {
+
+                try {
+
+                	branchBudgetAdditionalRepository.save(budget);
+                	branchBudgetAdditionalRepository.flush();
+
+                    inserted++;
+
+                } catch (Exception e) {
+
+                    logger.error(
+                            "Failed Record -> " +
+                            "FinYear={} | SectionCode={} | " +
+                            "GrantNo={} | DDO={} | " +
+                            "AllottedId={} | ObjCode={} | " +
+                            "SubObjCode={} | Reason={}",
+
+                            budget.getFinyear(),
+                            budget.getSectionCode(),
+                            budget.getGrantNo(),
+                            budget.getDdoCode(),
+                            budget.getAllottedId(),
+                            budget.getObjCode(),
+                            budget.getSubobjCode(),
+                            e.getMessage(),
+                            e
+                    );
+                }
+            }
+
+            return inserted;
+        }
+    }
+    
+
+  
 }
 
 

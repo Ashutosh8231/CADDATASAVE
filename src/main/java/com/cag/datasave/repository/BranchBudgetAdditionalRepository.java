@@ -7,6 +7,5 @@ import com.cag.datasave.model.bio.BranchBudgetAdditional;
 
 @Repository
 public interface BranchBudgetAdditionalRepository
-        extends JpaRepository<BranchBudgetAdditional, String> {
-
+extends JpaRepository<BranchBudgetAdditional, Long> {
 }

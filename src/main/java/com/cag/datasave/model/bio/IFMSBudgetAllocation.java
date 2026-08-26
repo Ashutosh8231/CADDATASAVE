@@ -5,7 +5,7 @@ import java.util.Date;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "TT_IFMS_BUDGET_ALLOCATION_BR", schema = "DEV_EGOV_DATA")
+@Table(name = "TT_IFMS_BUDGET_ALLOCATION", schema = "DEV_EGOV_DATA")
 public class IFMSBudgetAllocation {
     @Id
     @Column(name = "WFOID")

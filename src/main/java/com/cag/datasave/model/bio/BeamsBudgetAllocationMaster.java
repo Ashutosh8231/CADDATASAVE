@@ -5,7 +5,7 @@ import java.math.BigDecimal;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "Beams_budget_allocation", schema = "DEV_EGOV_DATA")
+@Table(name = "Beams_budget_allocation_2425", schema = "DEV_EGOV_DATA")
 public class BeamsBudgetAllocationMaster {
 	
     @Id

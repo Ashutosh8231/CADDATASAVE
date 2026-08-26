@@ -10,9 +10,9 @@ import com.cag.datasave.model.bio.BeneficialyPayment;
 
 @Repository
 public interface BeneficialyPaymentRepository extends JpaRepository<BeneficialyPayment, Integer> {
-
-    List<BeneficialyPayment> findByBemsID(Integer bemsID);
-
-    List<BeneficialyPayment> findByBemsIDIn(List<Integer> bemsIDs);
+//
+//    List<BeneficialyPayment> findByBemsID(Integer bemsID);
+//
+//    List<BeneficialyPayment> findByBemsIDIn(List<Integer> bemsIDs);
 
 }

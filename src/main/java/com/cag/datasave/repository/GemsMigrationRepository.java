@@ -70,7 +70,7 @@ public interface GemsMigrationRepository extends JpaRepository<BeamsExpBooking, 
     bs.PFMS_BILL_NUMBER           AS pfmsBillNumber,
     bs.PFMS_TOKEN_NUMBER          AS pfmsTokenNumber,
     bs.PFMS_BILL_DATE             AS pfmsBillDate,
-    bs.PFMS_TOKEN_DATE            AS pfmsTokenDate,
+    bs.PFMSTOKEN_DATE            AS pfmsTokenDate,
     bs.PFMS_VOUCHER_NUMBER        AS pfmsVoucherNumber,
     bs.PFMS_VOUCHER_DATE          AS pfmsVoucherDate,
     bs.BANK_TRANSACTIONID         AS bankTransactionID,
@@ -90,10 +90,16 @@ public interface GemsMigrationRepository extends JpaRepository<BeamsExpBooking, 
     bs.IS_GEM_BILL                AS isGemBill,
     bs.GEM_BILL_REF_NO            AS gemBillRefNo
 
-			FROM DEV_EGOV_DATA.Beams_exp_booking beb
-			JOIN DEV_EGOV_DATA.Beams_Sanctions bs
+			FROM DEV_EGOV_DATA.Beams_exp_booking_2324 beb
+			JOIN DEV_EGOV_DATA.Beams_Sanctions_2324 bs
 			ON beb.exp_created_id = bs.BemsEXPID
-			AND bs.Gems_bill = 'Y'
+			AND (bs.Gems_bill = 'Y') and beb.bookingtype ='B'
+WHERE EXISTS (
+    SELECT 1
+    FROM dev_egov_data.pfms_gemsdata_2324 gd
+    WHERE gd.IbemsId = beb.exp_created_id
+)
+
 			""", nativeQuery = true)
 			List<GemsMigrationProjection> getMigrationData();
 }

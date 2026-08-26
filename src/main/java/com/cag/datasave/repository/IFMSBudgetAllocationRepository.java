@@ -1,5 +1,6 @@
 package com.cag.datasave.repository;
 
+import java.util.Collection;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -16,5 +17,8 @@ public interface IFMSBudgetAllocationRepository extends JpaRepository<IFMSBudget
     List<IFMSBudgetAllocation> findByAlloOuIdParentIsNull();
     
     List<IFMSBudgetAllocation> findByAlloOuIdParentIsNotNull();
+    
+    
+    List<IFMSBudgetAllocation> findByAlloOuIdParentIn(Collection<String> parentDdoCodes);
 
 }

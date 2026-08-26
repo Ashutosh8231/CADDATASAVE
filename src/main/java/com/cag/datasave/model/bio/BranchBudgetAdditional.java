@@ -1,94 +1,96 @@
 package com.cag.datasave.model.bio;
 
 import java.math.BigDecimal;
-import java.util.Date;
+import java.time.LocalDateTime;
 
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "BRANCH_BUDGET_ADDITIONAL", schema = "DEV_EGOV_DATA")
+@Table(name = "Branch_budget_additional_2425", schema = "DEV_EGOV_DATA")
 public class BranchBudgetAdditional {
 
     @Id
-    @Column(name = "ALLOTTED_ID")
-    private String allottedId;
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
 
-    @Column(name = "FINYEAR")
+    @Column(name = "finyear", length = 9)
     private String finyear;
 
-    @Column(name = "SECTION_CODE")
+    @Column(name = "section_code", length = 1)
     private String sectionCode;
 
-    @Column(name = "GRANT_NO")
+    @Column(name = "grant_no", length = 3)
     private String grantNo;
 
-    @Column(name = "MAJORHD_CODE")
+    @Column(name = "majorhd_code", length = 4)
     private String majorhdCode;
 
-    @Column(name = "SUBMAJORHD_CODE")
+    @Column(name = "submajorhd_code", length = 2)
     private String submajorhdCode;
 
-    @Column(name = "MINORHD_CODE")
+    @Column(name = "minorhd_code", length = 3)
     private String minorhdCode;
 
-    @Column(name = "SUBHD_CODE")
+    @Column(name = "subhd_code", length = 2)
     private String subhdCode;
 
-    @Column(name = "DETAILHD_CODE")
+    @Column(name = "detailhd_code", length = 2)
     private String detailhdCode;
 
-    @Column(name = "BUDGET_CAT")
+    @Column(name = "budget_cat", length = 1)
     private String budgetCat;
 
-    @Column(name = "DDO_CODE")
+    @Column(name = "ddo_code", length = 10)
     private String ddoCode;
 
-    @Column(name = "GROUP_ID")
+    @Column(name = "group_id")
     private String groupId;
 
-    @Column(name = "BUDGET_TYPE")
+    @Column(name = "budget_type", length = 2)
     private String budgetType;
 
-    @Column(name = "OBJ_CODE")
+    @Column(name = "obj_code", length = 50)
     private String objCode;
 
-    @Column(name = "SUBOBJ_CODE")
+    @Column(name = "subobj_code", length = 50)
     private String subobjCode;
 
-    @Column(name = "SUB_SUBOBJ_CODE")
-    private String subSubobjCode;
-
-    @Column(name = "BUDGET_F")
-    private BigDecimal budgetF;
-
-    @Column(name = "REMARK_F")
+    @Column(name = "remark_F", length = 50)
     private String remarkF;
 
-    @Column(name = "BUDGET")
+    @Column(name = "budget_F")
+    private BigDecimal budgetF;
+
+    @Column(name = "sub_subobj_code", length = 50)
+    private String subSubobjCode;
+
+    @Column(name = "budget")
     private BigDecimal budget;
 
-    @Column(name = "REMARK")
+    @Column(name = "remark", length = 50)
     private String remark;
 
-    @Column(name = "SANCTION_LATTERNO")
-    private String sanctionLatterno;
+    @Column(name = "allotted_id", length = 50)
+    private String allottedId;
 
-    @Temporal(TemporalType.TIMESTAMP)
-    @Column(name = "SANCTION_DATE")
-    private Date sanctionDate;
+    @Column(name = "sanction_latterno", length = 50)
+    private String sanctionLatterNo;
 
-    @Column(name = "PARENT_DDO_CODE")
+    @Column(name = "sanction_date")
+    private LocalDateTime sanctionDate;
+
+    @Column(name = "parent_ddo_code")
     private String parentDdoCode;
 
-    @Column(name = "ALLOCATION_TYPE")
+    @Column(name = "allocation_type")
     private String allocationType;
 
-	public String getAllottedId() {
-		return allottedId;
+	public Long getId() {
+		return id;
 	}
 
-	public void setAllottedId(String allottedId) {
-		this.allottedId = allottedId;
+	public void setId(Long id) {
+		this.id = id;
 	}
 
 	public String getFinyear() {
@@ -118,7 +120,7 @@ public class BranchBudgetAdditional {
 	public String getMajorhdCode() {
 		return majorhdCode;
 	}
-
+ 
 	public void setMajorhdCode(String majorhdCode) {
 		this.majorhdCode = majorhdCode;
 	}
@@ -203,12 +205,12 @@ public class BranchBudgetAdditional {
 		this.subobjCode = subobjCode;
 	}
 
-	public String getSubSubobjCode() {
-		return subSubobjCode;
+	public String getRemarkF() {
+		return remarkF;
 	}
 
-	public void setSubSubobjCode(String subSubobjCode) {
-		this.subSubobjCode = subSubobjCode;
+	public void setRemarkF(String remarkF) {
+		this.remarkF = remarkF;
 	}
 
 	public BigDecimal getBudgetF() {
@@ -219,12 +221,12 @@ public class BranchBudgetAdditional {
 		this.budgetF = budgetF;
 	}
 
-	public String getRemarkF() {
-		return remarkF;
+	public String getSubSubobjCode() {
+		return subSubobjCode;
 	}
 
-	public void setRemarkF(String remarkF) {
-		this.remarkF = remarkF;
+	public void setSubSubobjCode(String subSubobjCode) {
+		this.subSubobjCode = subSubobjCode;
 	}
 
 	public BigDecimal getBudget() {
@@ -243,19 +245,27 @@ public class BranchBudgetAdditional {
 		this.remark = remark;
 	}
 
-	public String getSanctionLatterno() {
-		return sanctionLatterno;
+	public String getAllottedId() {
+		return allottedId;
 	}
 
-	public void setSanctionLatterno(String sanctionLatterno) {
-		this.sanctionLatterno = sanctionLatterno;
+	public void setAllottedId(String allottedId) {
+		this.allottedId = allottedId;
 	}
 
-	public Date getSanctionDate() {
+	public String getSanctionLatterNo() {
+		return sanctionLatterNo;
+	}
+
+	public void setSanctionLatterNo(String sanctionLatterNo) {
+		this.sanctionLatterNo = sanctionLatterNo;
+	}
+
+	public LocalDateTime getSanctionDate() {
 		return sanctionDate;
 	}
 
-	public void setSanctionDate(Date sanctionDate) {
+	public void setSanctionDate(LocalDateTime sanctionDate) {
 		this.sanctionDate = sanctionDate;
 	}
 
@@ -275,5 +285,4 @@ public class BranchBudgetAdditional {
 		this.allocationType = allocationType;
 	}
 
-    
 }

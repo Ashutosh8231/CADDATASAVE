@@ -789,7 +789,7 @@ public ResponseEntity<String> saveAndParseTheData1(@RequestBody JsonNode json) {
             @RequestParam("file") MultipartFile file) {
 
         try {
-        	employeeProfileService.uploadExcelBeams(file);
+        	employeeProfileService.migrateBeamsExpRefunds1(file);
             return ResponseEntity.ok("Data uploaded successfully");
         } catch (Exception e) {
             return ResponseEntity.badRequest()
@@ -804,7 +804,7 @@ public ResponseEntity<String> saveAndParseTheData1(@RequestBody JsonNode json) {
 
         try {
 
-            employeeProfileService.migrateBudgetData();
+            employeeProfileService.migrateBranchBudgetData1();
 
             return ResponseEntity.ok(
                     "Budget data migrated successfully.");
@@ -928,7 +928,7 @@ public ResponseEntity<String> saveAndParseTheData1(@RequestBody JsonNode json) {
 
         try {
 
-            employeeProfileService.migrateBudgetAllocationWorkflow1();
+            employeeProfileService.migrateBudgetAllocationWorkflow();
 
             return ResponseEntity.ok(
                     "Budget data migrated successfully.");
@@ -978,7 +978,7 @@ public ResponseEntity<String> saveAndParseTheData1(@RequestBody JsonNode json) {
             @RequestParam("file") MultipartFile file) {
 
         try {
-        	employeeProfileService.uploadExcelBeamsSanctions(file);
+        	employeeProfileService.migrateBeamsBudgetAdditional(file);
             return ResponseEntity.ok("Data uploaded successfully");
         } catch (Exception e) {
             return ResponseEntity.badRequest()
@@ -992,7 +992,7 @@ public ResponseEntity<String> saveAndParseTheData1(@RequestBody JsonNode json) {
 
         try {
 
-            employeeProfileService.migrateNonPfmsExpenditureData1();
+            employeeProfileService.migrateBudgetData1();
 
             return ResponseEntity.ok(
                     "MON-PFMS data migrated successfully.");
@@ -1072,7 +1072,7 @@ public ResponseEntity<String> saveAndParseTheData1(@RequestBody JsonNode json) {
 
         try {
 
-            employeeProfileService.migrateNonPfmsExpenditureESIBILL();
+            employeeProfileService.migrateNonPfmsExpenditureESIBILL1();
 
             return ResponseEntity.ok(
                     "MON-PFMS Refund data migrated successfully.");
@@ -1110,7 +1110,7 @@ public ResponseEntity<String> saveAndParseTheData1(@RequestBody JsonNode json) {
     public ResponseEntity<String> uploadBeamsDeduction(@RequestParam("file") MultipartFile file) {
 
         try {
-            employeeProfileService.saveBeamsDeduction(file);
+            employeeProfileService.saveBranchBudgetAllocationFromExcel(file);
             return ResponseEntity.ok("CSV Uploaded Successfully");
         } catch (Exception e) {
             e.printStackTrace();
@@ -1147,7 +1147,7 @@ public ResponseEntity<String> saveAndParseTheData1(@RequestBody JsonNode json) {
 
         try {
 
-            employeeProfileService.migrateExpPFMSWorkFlow();
+            employeeProfileService.migrateBeamsExpRefundsData();
 
             return ResponseEntity.ok(
                     "PFMS data migrated successfully.");

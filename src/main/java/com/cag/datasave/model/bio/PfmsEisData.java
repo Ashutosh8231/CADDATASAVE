@@ -6,20 +6,20 @@ import java.util.Date;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "pfmsEISdata_2425", schema = "DEV_EGOV_DATA")
+@Table(name = "pfmsEISdata_2324", schema = "DEV_EGOV_DATA")
 public class PfmsEisData {
 
     @Id
     @Column(name = "ID")
     private Integer id;
 
-    @Column(name = "FinancialYear", length = 9, nullable = false)
+    @Column(name = "FinancialYear", length = 9)
     private String financialYear;
 
-    @Column(name = "DDOCODE", length = 6, nullable = false)
+    @Column(name = "DDOCODE", length = 6)
     private String ddoCode;
 
-    @Column(name = "SanctionNumber", length = 100, nullable = false)
+    @Column(name = "SanctionNumber", length = 100)
     private String sanctionNumber;
 
     @Temporal(TemporalType.DATE)
@@ -29,7 +29,7 @@ public class PfmsEisData {
     @Column(name = "SanctionAmount", precision = 19, scale = 4)
     private BigDecimal sanctionAmount;
 
-    @Column(name = "BillNumber", length = 100, nullable = false)
+    @Column(name = "BillNumber", length = 100)
     private String billNumber;
 
     @Temporal(TemporalType.DATE)
@@ -49,10 +49,10 @@ public class PfmsEisData {
     @Column(name = "GrantNo", length = 5)
     private String grantNo;
 
-    @Column(name = "FuncHeadNo", length = 16, nullable = false)
+    @Column(name = "FuncHeadNo", length = 16)
     private String funcHeadNo;
 
-    @Column(name = "ObjectCode", length = 5, nullable = false)
+    @Column(name = "ObjectCode", length = 5)
     private String objectCode;
 
     @Column(name = "CategoryCode", length = 5)

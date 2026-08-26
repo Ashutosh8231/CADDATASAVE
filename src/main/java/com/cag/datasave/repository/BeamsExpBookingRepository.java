@@ -5,18 +5,21 @@ import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
+import com.cag.datasave.model.NonPfmsEisBillProjection;
 import com.cag.datasave.model.NonPfmsEsiBillProjection;
+import com.cag.datasave.model.PfmsExpenditureProjection;
 import com.cag.datasave.model.bio.BeamsExpBooking;
 
 public interface BeamsExpBookingRepository extends JpaRepository<BeamsExpBooking, Long> {
     @Query(value = """
-            SELECT *
-FROM DEV_EGOV_DATA.Beams_exp_booking_06_08_2026 beb
+SELECT *
+FROM DEV_EGOV_DATA.Beams_exp_booking_2324 beb
 WHERE beb.bookingtype in ('D')
   AND NOT EXISTS (
       SELECT 1
-      FROM DEV_EGOV_DATA.Beams_Sanctions_06_08_2026 bs
+      FROM DEV_EGOV_DATA.Beams_Sanctions_2324 bs
       WHERE bs.BemsEXPID = beb.exp_created_id
   )
             """, nativeQuery = true)
@@ -24,87 +27,589 @@ WHERE beb.bookingtype in ('D')
     
     @Query(value = """
           SELECT beb.*
-FROM dev_egov_data.Beams_exp_booking_2425 beb
+FROM dev_egov_data.Beams_exp_booking_2324 beb
 WHERE beb.bookingtype IN ('B','R')
 AND beb.chk_date IS NULL
   AND NOT EXISTS (
         SELECT 1
-        FROM dev_egov_data.pfmsEISdata_2425 eisd
+        FROM dev_egov_data.pfmsEISdata_2324 eisd
         WHERE eisd.IBEMS_ID = beb.exp_created_id
   )
   AND NOT EXISTS (
         SELECT 1
-        FROM dev_egov_data.Beams_Sanctions_2425 bs
+        FROM dev_egov_data.Beams_Sanctions_2324 bs
         WHERE bs.BemsEXPID = beb.exp_created_id
   ) and not EXISTS (
     SELECT 1
-    FROM dev_egov_data.pfms_gemsdata_2425_1 gd
+    FROM dev_egov_data.pfms_gemsdata_2324 gd
     WHERE gd.Ibems_Id = beb.exp_created_id
 )
-
             """, nativeQuery = true)
        List<BeamsExpBooking> findUnmappedNonPfmsBookings();
     
-    @Query(value = """
-SELECT
-    beb.GRANT_NO,
-    beb.MAJORHD_CODE,
-    beb.SUBMAJORHD_CODE,
-    beb.MINORHD_CODE,
-    beb.SUBHD_CODE,
-    beb.DDO_CODE,
-    beb.DETAILHD_CODE,
-    beb.FINYEAR,
-    beb.GROUP_ID,
-    beb.BUDGET_CAT
-FROM DEV_EGOV_DATA.Beams_exp_booking_2425 beb
-JOIN DEV_EGOV_DATA.pfmsEISdata_2425 eisd
-    ON eisd.Ibems_Id = beb.exp_created_id
-  AND NOT EXISTS (
-      SELECT 1
-      FROM DEV_EGOV_DATA.Beams_Sanctions_2425 bs
-      WHERE bs.BemsEXPID = beb.exp_created_id
-  )
-GROUP BY
-    beb.GRANT_NO,
-    beb.MAJORHD_CODE,
-    beb.SUBMAJORHD_CODE,
-    beb.MINORHD_CODE,
-    beb.SUBHD_CODE,
-    beb.DDO_CODE,
-    beb.DETAILHD_CODE,
-    beb.FINYEAR,
-    beb.GROUP_ID,
-    beb.BUDGET_CAT""", nativeQuery = true)
-        List<BeamsExpBooking> findUnmappedNonPfmsEISBill();
     
     
-    Optional<BeamsExpBooking> findByBillNo(String billNo);
+    @Query(value = """
+    	       	    SELECT
 
+    	        /* =====================================================
+    	           BEAMS EXP BOOKING
+    	           ===================================================== */
+
+    	        beb.ID                  AS id,
+    	        beb.FINYEAR             AS finyear,
+    	        beb.GRANT_NO            AS grantNo,
+    	        beb.MAJORHD_CODE        AS majorhdCode,
+    	        beb.SUBMAJORHD_CODE     AS submajorhdCode,
+    	        beb.MINORHD_CODE        AS minorhdCode,
+    	        beb.SUBHD_CODE          AS subhdCode,
+    	        beb.DETAILHD_CODE       AS detailhdCode,
+    	        beb.DDO_CODE            AS ddoCode,
+    	        beb.GROUP_ID            AS groupId,
+    	        beb.OBJ_CODE            AS objCode,
+    	        beb.SUBOBJ_CODE         AS subobjCode,
+    	        beb.SUB_SUBOBJ_CODE     AS subSubobjCode,
+    	        beb.BILL_DATE           AS billDate,
+    	        beb.BILL_NO             AS billNo,
+
+    	        beb.EXP_I               AS expI,
+    	        beb.REMARK_I            AS remarkI,
+
+    	        beb.EXP_A               AS expA,
+    	        beb.REMARK_A            AS remarkA,
+
+    	        beb.EXP_F               AS expF,
+    	        beb.REMARK_F            AS remarkF,
+
+    	        beb.EXP_CREATED_ID      AS expCreatedId,
+
+    	        beb.BUDGET_CAT          AS budgetCat,
+    	        beb.PARENT_DDO_CODE     AS parentDdoCode,
+    	        beb.BOOKINGTYPE         AS bookingtype,
+
+
+    	        /* =====================================================
+    	           PFMS EIS DATA
+    	           ===================================================== */
+
+    	        eisd.ID                         AS eisId,
+    	        eisd.FINANCIAL_YEAR             AS financialYear,
+    	        eisd.DDOCODE                    AS eisDdoCode,
+
+    	        eisd.SANCTION_NUMBER            AS sanctionNumber,
+    	        eisd.SANCTION_DATE              AS sanctionDate,
+    	        eisd.SANCTION_AMOUNT            AS sanctionAmount,
+
+    	        eisd.BILL_NUMBER                AS eisBillNumber,
+    	        eisd.BILL_DATE                  AS eisBillDate,
+
+    	        eisd.VOUCHER_NUMBER             AS voucherNumber,
+    	        eisd.VOUCHER_DATE               AS voucherDate,
+
+    	        eisd.EXT_BILL_NUMBER            AS extBillNumber,
+
+    	        eisd.GRANT_NO                   AS eisGrantNo,
+    	        eisd.FUNC_HEAD_NO               AS funcHeadNo,
+    	        eisd.OBJECT_CODE                AS objectCode,
+    	        eisd.CATEGORY_CODE              AS categoryCode,
+
+    	        eisd.ACCOUNITNG_HEAD_AMOUNT     AS accountingHeadAmount,
+
+    	        eisd.LOAD_DATE                  AS loadDate,
+    	        eisd.IBEMS_INTEGRATED           AS ibemsIntegrated,
+    	        eisd.IBEMS_ID                   AS ibemsId,
+
+    	        eisd.UPDATD_BY                  AS updatedBy,
+    	        eisd.CREATE_DATE                AS createDate,
+    	        eisd.UPDATED_DATE               AS updatedDate
+
+
+    	    FROM DEV_EGOV_DATA.BEAMS_EXP_BOOKING_2324 beb
+
+    	    INNER JOIN DEV_EGOV_DATA.PFMSEISDATA_2324 eisd
+    	        ON eisd.IBEMS_ID = beb.EXP_CREATED_ID
+                and beb.bookingtype in ('R','B')
+    	    WHERE NOT EXISTS (
+    	        SELECT 1
+    	        FROM DEV_EGOV_DATA.BEAMS_SANCTIONS_2324 bs
+    	        WHERE bs.BEMSEXPID = beb.EXP_CREATED_ID
+    	    )
+    	    """, nativeQuery = true)
+    	List<NonPfmsEisBillProjection> findUnmappedNonPfmsEISBill();
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    @Query(value = """
+   SELECT
+        beb.ID                  AS id,
+        beb.AC_HEAD             AS acHead,
+        beb.BENEFICIAL          AS beneficial,
+        beb.BILL_DATE           AS billDate,
+        beb.BILL_DETAILS        AS billDetails,
+        beb.BILL_NO             AS billNo,
+        beb.BOOKINGTYPE         AS bookingtype,
+        beb.BUDGET_CAT          AS budgetCat,
+        beb.CHK_DATE            AS chkDate,
+        beb.CHK_NUMBER          AS chkNumber,
+        beb.DDO_CODE            AS ddoCode,
+        beb.DETAILHD_CODE       AS detailhdCode,
+        beb.EXP_A               AS expA,
+        beb.EXP_CREATED_ID      AS expCreatedId,
+        beb.EXP_F               AS expF,
+        beb.EXP_I               AS expI,
+        beb.FINAL_DATE          AS finalDate,
+        beb.FINYEAR             AS finyear,
+        beb.FLAG_A              AS flagA,
+        beb.FLAG_F              AS flagF,
+        beb.GRANT_NO            AS grantNo,
+        beb.GROUP_ID            AS groupId,
+        beb.MAJORHD_CODE        AS majorhdCode,
+        beb.MINORHD_CODE        AS minorhdCode,
+        beb.OBJ_CODE            AS objCode,
+        beb.PARENT_DDO_CODE     AS parentDdoCode,
+        beb.REMARK_A            AS remarkA,
+        beb.REMARK_F            AS remarkF,
+        beb.REMARK_I            AS remarkI,
+        beb.SUB_SUBOBJ_CODE     AS subSubobjCode,
+        beb.SUBHD_CODE          AS subhdCode,
+        beb.SUBMAJORHD_CODE     AS submajorhdCode,
+        beb.SUBOBJ_CODE         AS subobjCode,
+        beb.UPDATE_BY            AS updateBy,
+        beb.UPDATE_DATE          AS updateDate,
+        bs.BANK_TRANSACTIONID   AS bankTransactionId,
+        bs.BILL_DATE            AS sanctionBillDate,
+        bs.BILL_NO              AS sanctionBillNo,
+        bs.BILL_STATUS          AS billStatus,
+        bs.BILL_TYPE            AS billType,
+        bs.CHEQUE_DATE          AS chequeDate,
+        bs.CHEQUE_NUMBER        AS chequeNumber,
+        bs.CREATED_BY           AS createdBy,
+        bs.ERROR_DESC           AS errorDesc,
+        bs.FIN_YEAR             AS finYear,
+        bs.GEM_BILL_REF_NO      AS gemBillRefNo,
+        bs.GEMS_BILL            AS gemsBill,
+        bs.IDENTIFIER_COUNTER   AS identifierCounter,
+        bs.IFDDATE              AS ifdDate,
+        bs.IFDNUMBER            AS ifdNumber,
+        bs.IS_GEM_BILL          AS isGemBill,
+        bs.NPBDATE              AS npbDate,
+        bs.PAYMENT_MODE         AS paymentMode,
+        bs.PFMS_BILL_DATE       AS pfmsBillDate,
+        bs.PFMS_BILL_NUMBER     AS pfmsBillNumber,
+        bs.PFMSTOKEN_DATE       AS pfmsTokenDate,
+        bs.PFMS_TOKEN_NUMBER    AS pfmsTokenNumber,
+        bs.PFMSUNIQ_CODE        AS pfmsUniqCode,
+        bs.PFMS_VOUCHER_DATE    AS pfmsVoucherDate,
+        bs.PFMS_VOUCHER_NUMBER  AS pfmsVoucherNumber,
+        bs.SANC_UNIQUE_IDENTIFIER AS sancUniqueIdentifier,
+        bs.SANCTION_AMOUNT      AS sanctionAmount,
+        bs.SANCTION_AMOUNT_C    AS sanctionAmountC,
+        bs.SANCTION_AMOUNT_I    AS sanctionAmountI,
+        bs.SANCTIONDDOCODE      AS sanctionDdoCode,
+        bs.SANCTION_DATE        AS sanctionDate,
+        bs.SANCTION_NO          AS sanctionNo,
+        bs.SANCTION_TYPE        AS sanctionType,
+        bs.STATUS               AS status,
+        bs.STATUS_DELETE        AS statusDelete,
+        bs.UPDATE_BY            AS sanctionUpdateBy,
+        bs.UPDATE_DATE          AS sanctionUpdateDate,
+        bs.VBCATEGORY           AS vbCategory,
+        bp.BANK_ACCOUNT_NO      AS bankAccountNo,
+        bp.BANK_TRANSACTIONID   AS paymentBankTransactionId,
+        bp.BEMSID               AS bemsId,
+        bp.CHEQUE_DATE          AS paymentChequeDate,
+        bp.CHEQUE_NUMBER        AS paymentChequeNumber,
+        bp.DEL_MARK             AS delMark,
+        bp.GROSS_AMOUNT         AS grossAmount,
+        bp.GROSS_AMOUNT_C       AS grossAmountC,
+        bp.GROSS_AMOUNT_I       AS grossAmountI,
+        bp.IFSC_CODE            AS ifscCode,
+        bp.INVOICE_NO           AS invoiceNo,
+        bp.NET_AMOUNT           AS netAmount,
+        bp.NET_AMOUNT_C         AS netAmountC,
+        bp.NET_AMOUNT_I         AS netAmountI,
+        bp.PFMSUNIQ_CODE        AS paymentPfmsUniqCode,
+        bp.REMARKS              AS remarks,
+        bp.TAXABLE_AMOUNT       AS taxableAmount,
+        bp.TOT_DEDUCTION_AMOUNT AS totDeductionAmount,
+        bp.UPDATE_BY            AS paymentUpdateBy,
+        bp.UPDATE_DATE          AS paymentUpdateDate,
+        bp.PFMSUNIQCODE         AS pfmsUniqcode,
+        bp.BANKTRANSACTIONID    AS bankTransactionid,
+        bp.CHEQUENUMBER         AS chequenumber,
+        bp.CHEQUEDATE           AS chequedate,
+        bp.TOTDEDUCTIONAMOUNT   AS totdeductionamount
+    FROM
+        DEV_EGOV_DATA.BEAMS_EXP_BOOKING_2425 beb  
+    INNER JOIN
+        DEV_EGOV_DATA.BEAMS_SANCTIONS_2425 bs     
+            ON bs.BEMSEXPID = beb.EXP_CREATED_ID  
+    INNER JOIN
+        DEV_EGOV_DATA.BENEFICIALY_PAYMENT_2425 bp     
+            ON bp.BEMSID = beb.EXP_CREATED_ID
+    	    """, nativeQuery = true)
+    	List<PfmsExpenditureProjection> findPfmsBookingsWithFullData();
+
+    
+    
     @Query(value = """
 SELECT
-beb.*,
-eisd.
-FROM DEV_EGOV_DATA.Beams_exp_booking_2425 beb
-JOIN DEV_EGOV_DATA.pfmsEISdata_2425 eisd
-ON eisd.Ibems_Id = beb.exp_created_id
-WHERE NOT EXISTS (
-SELECT 1
-FROM DEV_EGOV_DATA.Beams_Sanctions_2425 bs
-WHERE bs.BemsEXPID = beb.exp_created_id
-)
-AND beb.GRANT_NO = ?
-AND beb.MAJORHD_CODE = ?
-AND beb.SUBMAJORHD_CODE = ?
-AND beb.MINORHD_CODE = ?
-AND beb.SUBHD_CODE = ?
-AND beb.DDO_CODE = ?
-AND beb.DETAILHD_CODE = ?
-AND beb.FINYEAR = ?
-AND beb.GROUP_ID = ?
-AND beb.BUDGET_CAT = ?
+    id, acHead, beneficial, billDate, billDetails, billNo, bookingtype,
+    budgetCat, chkDate, chkNumber, ddoCode, detailhdCode, expA, expCreatedId,
+    expF, expI, finalDate, finyear, flagA, flagF, grantNo, groupId,
+    majorhdCode, minorhdCode, objCode, parentDdoCode, remarkA, remarkF,
+    remarkI, subSubobjCode, subhdCode, submajorhdCode, subobjCode,
+    updateBy, updateDate,
+    bemsExpId, bankTransactionId, sanctionBillDate, sanctionBillNo,
+    billStatus, billType, chequeDate, chequeNumber, createdBy, errorDesc,
+    sanctionFinYear, gemBillRefNo, gemsBill, identifierCounter, ifdDate, ifdNumber,
+    isGemBill, npbDate, paymentMode, pfmsBillDate, pfmsBillNumber,
+    pfmsTokenDate, pfmsTokenNumber, pfmsUniqCode, pfmsVoucherDate,
+    pfmsVoucherNumber, sancUniqueIdentifier, sanctionAmount, sanctionAmountC,
+    sanctionAmountI, sanctionDdoCode, sanctionDate, sanctionNo, sanctionType,
+    status, statusDelete, sanctionUpdateBy, sanctionUpdateDate, vbCategory,
+    paymentId, bankAccountNo, paymentBankTransactionId, bemsId,
+    paymentChequeDate, paymentChequeNumber, delMark, grossAmount,
+    grossAmountC, grossAmountI, ifscCode, invoiceNo, netAmount, netAmountC,
+    netAmountI, paymentPfmsUniqCode, remarks, taxableAmount,
+    totDeductionAmount, paymentUpdateBy, paymentUpdateDate,
+    legacyPfmsUniqCode, legacyBankTransactionId, legacyChequeNumber,
+    legacyChequeDate, legacyTotDeductionAmount
+FROM (
+    SELECT
 
-              """, nativeQuery = true)
-         List<NonPfmsEsiBillProjection> findUnmappedNonPfmsEISBillFlat();
+        /* =====================================================
+           BEAMS_EXP_BOOKING_2425
+           ===================================================== */
 
+        beb.ID                  AS id,
+        beb.AC_HEAD             AS acHead,
+        beb.BENEFICIAL          AS beneficial,
+        beb.BILL_DATE           AS billDate,
+        beb.BILL_DETAILS        AS billDetails,
+        beb.BILL_NO             AS billNo,
+        beb.BOOKINGTYPE         AS bookingtype,
+        beb.BUDGET_CAT          AS budgetCat,
+        beb.CHK_DATE            AS chkDate,
+        beb.CHK_NUMBER          AS chkNumber,
+        beb.DDO_CODE            AS ddoCode,
+        beb.DETAILHD_CODE       AS detailhdCode,
+        beb.EXP_A               AS expA,
+        beb.EXP_CREATED_ID      AS expCreatedId,
+        beb.EXP_F               AS expF,
+        beb.EXP_I               AS expI,
+        beb.FINAL_DATE          AS finalDate,
+        beb.FINYEAR             AS finyear,
+        beb.FLAG_A              AS flagA,
+        beb.FLAG_F              AS flagF,
+        beb.GRANT_NO            AS grantNo,
+        beb.GROUP_ID            AS groupId,
+        beb.MAJORHD_CODE        AS majorhdCode,
+        beb.MINORHD_CODE        AS minorhdCode,
+        beb.OBJ_CODE            AS objCode,
+        beb.PARENT_DDO_CODE     AS parentDdoCode,
+        beb.REMARK_A            AS remarkA,
+        beb.REMARK_F            AS remarkF,
+        beb.REMARK_I            AS remarkI,
+        beb.SUB_SUBOBJ_CODE     AS subSubobjCode,
+        beb.SUBHD_CODE          AS subhdCode,
+        beb.SUBMAJORHD_CODE     AS submajorhdCode,
+        beb.SUBOBJ_CODE         AS subobjCode,
+        beb.UPDATE_BY           AS updateBy,
+        beb.UPDATE_DATE         AS updateDate,
+
+        /* =====================================================
+           BEAMS_SANCTIONS_2425
+           ===================================================== */
+
+        bs.BEMSEXPID            AS bemsExpId,
+        bs.BANK_TRANSACTIONID   AS bankTransactionId,
+        bs.BILL_DATE            AS sanctionBillDate,
+        bs.BILL_NO              AS sanctionBillNo,
+        bs.BILL_STATUS          AS billStatus,
+        bs.BILL_TYPE            AS billType,
+        bs.CHEQUE_DATE          AS chequeDate,
+        bs.CHEQUE_NUMBER        AS chequeNumber,
+        bs.CREATED_BY           AS createdBy,
+        bs.ERROR_DESC           AS errorDesc,
+        bs.FIN_YEAR             AS sanctionFinYear,
+        bs.GEM_BILL_REF_NO      AS gemBillRefNo,
+        bs.GEMS_BILL            AS gemsBill,
+        bs.IDENTIFIER_COUNTER   AS identifierCounter,
+        bs.IFDDATE              AS ifdDate,
+        bs.IFDNUMBER            AS ifdNumber,
+        bs.IS_GEM_BILL          AS isGemBill,
+        bs.NPBDATE              AS npbDate,
+        bs.PAYMENT_MODE         AS paymentMode,
+        bs.PFMS_BILL_DATE       AS pfmsBillDate,
+        bs.PFMS_BILL_NUMBER     AS pfmsBillNumber,
+        bs.PFMSTOKEN_DATE       AS pfmsTokenDate,
+        bs.PFMS_TOKEN_NUMBER    AS pfmsTokenNumber,
+        bs.PFMSUNIQ_CODE        AS pfmsUniqCode,
+        bs.PFMS_VOUCHER_DATE    AS pfmsVoucherDate,
+        bs.PFMS_VOUCHER_NUMBER  AS pfmsVoucherNumber,
+        bs.SANC_UNIQUE_IDENTIFIER AS sancUniqueIdentifier,
+        bs.SANCTION_AMOUNT      AS sanctionAmount,
+        bs.SANCTION_AMOUNT_C    AS sanctionAmountC,
+        bs.SANCTION_AMOUNT_I    AS sanctionAmountI,
+        bs.SANCTIONDDOCODE      AS sanctionDdoCode,
+        bs.SANCTION_DATE        AS sanctionDate,
+        bs.SANCTION_NO          AS sanctionNo,
+        bs.SANCTION_TYPE        AS sanctionType,
+        bs.STATUS               AS status,
+        bs.STATUS_DELETE        AS statusDelete,
+        bs.UPDATE_BY            AS sanctionUpdateBy,
+        bs.UPDATE_DATE          AS sanctionUpdateDate,
+        bs.VBCATEGORY           AS vbCategory,
+
+        /* =====================================================
+           BENEFICIALY_PAYMENT_2425
+           ===================================================== */
+
+        bp.ID                   AS paymentId,
+        bp.BANK_ACCOUNT_NO      AS bankAccountNo,
+        bp.BANK_TRANSACTIONID   AS paymentBankTransactionId,
+        bp.BEMSID               AS bemsId,
+        bp.CHEQUE_DATE          AS paymentChequeDate,
+        bp.CHEQUE_NUMBER        AS paymentChequeNumber,
+        bp.DEL_MARK             AS delMark,
+        bp.GROSS_AMOUNT         AS grossAmount,
+        bp.GROSS_AMOUNT_C       AS grossAmountC,
+        bp.GROSS_AMOUNT_I       AS grossAmountI,
+        bp.IFSC_CODE            AS ifscCode,
+        bp.INVOICE_NO           AS invoiceNo,
+        bp.NET_AMOUNT           AS netAmount,
+        bp.NET_AMOUNT_C         AS netAmountC,
+        bp.NET_AMOUNT_I         AS netAmountI,
+        bp.PFMSUNIQCODE        AS paymentPfmsUniqCode,
+        bp.REMARKS              AS remarks,
+        bp.TAXABLE_AMOUNT       AS taxableAmount,
+        bp.TOT_DEDUCTION_AMOUNT AS totDeductionAmount,
+        bp.UPDATE_BY            AS paymentUpdateBy,
+        bp.UPDATE_DATE          AS paymentUpdateDate,
+
+        /* Legacy/duplicate columns on BENEFICIALY_PAYMENT_2425 --
+           renamed to avoid case-insensitive alias collisions */
+        bp.PFMSUNIQCODE         AS legacyPfmsUniqCode,
+        bp.BANKTRANSACTIONID    AS legacyBankTransactionId,
+        bp.CHEQUENUMBER         AS legacyChequeNumber,
+        bp.CHEQUEDATE           AS legacyChequeDate,
+        bp.TOTDEDUCTIONAMOUNT   AS legacyTotDeductionAmount,
+
+        /* =====================================================
+           DEDUPE SANCTIONS ONLY
+           ===================================================== */
+
+        ROW_NUMBER() OVER (
+            PARTITION BY beb.ID, bp.ID
+            ORDER BY bs.SANCTION_DATE DESC
+        ) AS sanction_rn
+
+    FROM DEV_EGOV_DATA.BEAMS_EXP_BOOKING_2425 beb
+
+    INNER JOIN DEV_EGOV_DATA.BEAMS_SANCTIONS_2425 bs
+        ON bs.BEMSEXPID = beb.EXP_CREATED_ID
+       AND beb.BOOKINGTYPE = 'B'
+       AND (bs.Gems_bill = 'N' OR bs.Gems_bill = 'NULL')
+
+    INNER JOIN DEV_EGOV_DATA.BENEFICIALY_PAYMENT_2425 bp
+        ON bp.BEMSID = beb.EXP_CREATED_ID
+
+    WHERE NOT EXISTS (
+        SELECT 1
+        FROM DEV_EGOV_DATA.pfms_Gemsdata_2425 gd
+        WHERE gd.Ibems_Id = beb.EXP_CREATED_ID
+    )
+
+) ranked
+WHERE ranked.sanction_rn = 1
+    	    """, nativeQuery = true)
+    	List<PfmsExpenditureProjection> findPfmsBookingsWithFullData1();
+    
+    
+    
+    
+    
+    
+    
+    
+    @Query(value = """
+    	    SELECT
+    	        id, acHead, beneficial, billDate, billDetails, billNo, bookingtype,
+    	        budgetCat, chkDate, chkNumber, ddoCode, detailhdCode, expA, expCreatedId,
+    	        expF, expI, finalDate, finyear, flagA, flagF, grantNo, groupId,
+    	        majorhdCode, minorhdCode, objCode, parentDdoCode, remarkA, remarkF,
+    	        remarkI, subSubobjCode, subhdCode, submajorhdCode, subobjCode,
+    	        updateBy, updateDate,
+    	        bemsExpId, bankTransactionId, sanctionBillDate, sanctionBillNo,
+    	        billStatus, billType, chequeDate, chequeNumber, createdBy, errorDesc,
+    	        sanctionFinYear, gemBillRefNo, gemsBill, identifierCounter, ifdDate, ifdNumber,
+    	        isGemBill, npbDate, paymentMode, pfmsBillDate, pfmsBillNumber,
+    	        pfmsTokenDate, pfmsTokenNumber, pfmsUniqCode, pfmsVoucherDate,
+    	        pfmsVoucherNumber, sancUniqueIdentifier, sanctionAmount, sanctionAmountC,
+    	        sanctionAmountI, sanctionDdoCode, sanctionDate, sanctionNo, sanctionType,
+    	        status, statusDelete, sanctionUpdateBy, sanctionUpdateDate, vbCategory,
+    	        paymentId, bankAccountNo, paymentBankTransactionId, bemsId,
+    	        paymentChequeDate, paymentChequeNumber, delMark, grossAmount,
+    	        grossAmountC, grossAmountI, ifscCode, invoiceNo, netAmount, netAmountC,
+    	        netAmountI, paymentPfmsUniqCode, remarks, taxableAmount,
+    	        totDeductionAmount, paymentUpdateBy, paymentUpdateDate
+    	    FROM (
+    	        SELECT
+
+    	            /* =====================================================
+    	               BEAMS_EXP_BOOKING_2425
+    	               ===================================================== */
+
+    	            beb.ID                  AS id,
+    	            beb.AC_HEAD             AS acHead,
+    	            beb.BENEFICIAL          AS beneficial,
+    	            beb.BILL_DATE           AS billDate,
+    	            beb.BILL_DETAILS        AS billDetails,
+    	            beb.BILL_NO             AS billNo,
+    	            beb.BOOKINGTYPE         AS bookingtype,
+    	            beb.BUDGET_CAT          AS budgetCat,
+    	            beb.CHK_DATE            AS chkDate,
+    	            beb.CHK_NUMBER          AS chkNumber,
+    	            beb.DDO_CODE            AS ddoCode,
+    	            beb.DETAILHD_CODE       AS detailhdCode,
+    	            beb.EXP_A               AS expA,
+    	            beb.EXP_CREATED_ID      AS expCreatedId,
+    	            beb.EXP_F               AS expF,
+    	            beb.EXP_I               AS expI,
+    	            beb.FINAL_DATE          AS finalDate,
+    	            beb.FINYEAR             AS finyear,
+    	            beb.FLAG_A              AS flagA,
+    	            beb.FLAG_F              AS flagF,
+    	            beb.GRANT_NO            AS grantNo,
+    	            beb.GROUP_ID            AS groupId,
+    	            beb.MAJORHD_CODE        AS majorhdCode,
+    	            beb.MINORHD_CODE        AS minorhdCode,
+    	            beb.OBJ_CODE            AS objCode,
+    	            beb.PARENT_DDO_CODE     AS parentDdoCode,
+    	            beb.REMARK_A            AS remarkA,
+    	            beb.REMARK_F            AS remarkF,
+    	            beb.REMARK_I            AS remarkI,
+    	            beb.SUB_SUBOBJ_CODE     AS subSubobjCode,
+    	            beb.SUBHD_CODE          AS subhdCode,
+    	            beb.SUBMAJORHD_CODE     AS submajorhdCode,
+    	            beb.SUBOBJ_CODE         AS subobjCode,
+    	            beb.UPDATE_BY           AS updateBy,
+    	            beb.UPDATE_DATE         AS updateDate,
+
+    	            /* =====================================================
+    	               BEAMS_SANCTIONS_2425
+    	               ===================================================== */
+
+    	            bs.BEMSEXPID              AS bemsExpId,
+    	            bs.BANK_TRANSACTIONID     AS bankTransactionId,
+    	            bs.BILL_DATE              AS sanctionBillDate,
+    	            bs.BILL_NO                AS sanctionBillNo,
+    	            bs.BILL_STATUS            AS billStatus,
+    	            bs.BILL_TYPE              AS billType,
+    	            bs.CHEQUE_DATE            AS chequeDate,
+    	            bs.CHEQUE_NUMBER          AS chequeNumber,
+    	            bs.CREATED_BY             AS createdBy,
+    	            bs.ERROR_DESC             AS errorDesc,
+    	            bs.FIN_YEAR               AS sanctionFinYear,
+    	            bs.GEM_BILL_REF_NO        AS gemBillRefNo,
+    	            bs.GEMS_BILL              AS gemsBill,
+    	            bs.IDENTIFIER_COUNTER     AS identifierCounter,
+    	            bs.IFDDATE                AS ifdDate,
+    	            bs.IFDNUMBER              AS ifdNumber,
+    	            bs.IS_GEM_BILL            AS isGemBill,
+    	            bs.NPBDATE                AS npbDate,
+    	            bs.PAYMENT_MODE           AS paymentMode,
+    	            bs.PFMS_BILL_DATE         AS pfmsBillDate,
+    	            bs.PFMS_BILL_NUMBER       AS pfmsBillNumber,
+    	            bs.PFMSTOKEN_DATE         AS pfmsTokenDate,
+    	            bs.PFMS_TOKEN_NUMBER      AS pfmsTokenNumber,
+    	            bs.PFMSUNIQ_CODE           AS pfmsUniqCode,
+    	            bs.PFMS_VOUCHER_DATE       AS pfmsVoucherDate,
+    	            bs.PFMS_VOUCHER_NUMBER     AS pfmsVoucherNumber,
+    	            bs.SANC_UNIQUE_IDENTIFIER  AS sancUniqueIdentifier,
+    	            bs.SANCTION_AMOUNT         AS sanctionAmount,
+    	            bs.SANCTION_AMOUNT_C       AS sanctionAmountC,
+    	            bs.SANCTION_AMOUNT_I       AS sanctionAmountI,
+    	            bs.SANCTIONDDOCODE         AS sanctionDdoCode,
+    	            bs.SANCTION_DATE           AS sanctionDate,
+    	            bs.SANCTION_NO             AS sanctionNo,
+    	            bs.SANCTION_TYPE           AS sanctionType,
+    	            bs.STATUS                  AS status,
+    	            bs.STATUS_DELETE           AS statusDelete,
+    	            bs.UPDATE_BY               AS sanctionUpdateBy,
+    	            bs.UPDATE_DATE             AS sanctionUpdateDate,
+    	            bs.VBCATEGORY              AS vbCategory,
+
+    	            /* =====================================================
+    	               BENEFICIALY_PAYMENT_2425
+    	               ===================================================== */
+
+    	            bp.ID                     AS paymentId,
+    	            bp.BANK_ACCOUNT_NO        AS bankAccountNo,
+    	            bp.BANK_TRANSACTIONID     AS paymentBankTransactionId,
+    	            bp.BEMSID                 AS bemsId,
+    	            bp.CHEQUE_DATE            AS paymentChequeDate,
+    	            bp.CHEQUE_NUMBER          AS paymentChequeNumber,
+    	            bp.DEL_MARK               AS delMark,
+    	            bp.GROSS_AMOUNT           AS grossAmount,
+    	            bp.GROSS_AMOUNT_C         AS grossAmountC,
+    	            bp.GROSS_AMOUNT_I         AS grossAmountI,
+    	            bp.IFSC_CODE              AS ifscCode,
+    	            bp.INVOICE_NO             AS invoiceNo,
+    	            bp.NET_AMOUNT             AS netAmount,
+    	            bp.NET_AMOUNT_C           AS netAmountC,
+    	            bp.NET_AMOUNT_I           AS netAmountI,
+    	            bp.PFMSUNIQCODE           AS paymentPfmsUniqCode,
+    	            bp.REMARKS                AS remarks,
+    	            bp.TAXABLE_AMOUNT         AS taxableAmount,
+    	            bp.TOT_DEDUCTION_AMOUNT   AS totDeductionAmount,
+    	            bp.UPDATE_BY              AS paymentUpdateBy,
+    	            bp.UPDATE_DATE            AS paymentUpdateDate,
+
+    	            ROW_NUMBER() OVER (
+    	                PARTITION BY beb.ID, bp.ID
+    	                ORDER BY bs.SANCTION_DATE DESC
+    	            ) AS sanction_rn
+
+    	        FROM DEV_EGOV_DATA.BEAMS_EXP_BOOKING_2324 beb
+
+    	        INNER JOIN DEV_EGOV_DATA.BEAMS_SANCTIONS_2324 bs
+    	            ON bs.BEMSEXPID = beb.EXP_CREATED_ID
+    	           AND beb.BOOKINGTYPE = 'B'
+    	           AND (
+    	                bs.GEMS_BILL = 'N'
+    	                OR bs.GEMS_BILL = 'NULL'
+    	           )
+
+    	         JOIN DEV_EGOV_DATA.BENEFICIALY_PAYMENT_2324 bp   on
+    	             bp.BEMSID = beb.EXP_CREATED_ID 
+
+    	        WHERE beb.ID > :lastId
+
+    	          AND NOT EXISTS (
+    	              SELECT 1
+    	              FROM DEV_EGOV_DATA.PFMS_GEMSDATA_2324 gd
+    	              WHERE gd.IBEMSID = beb.EXP_CREATED_ID
+    	          )
+    	    ) ranked
+
+    	    WHERE ranked.sanction_rn = 1
+
+    	    ORDER BY ranked.id
+
+    	    FETCH FIRST :batchSize ROWS ONLY
+    	    
+    	    """,
+    	    nativeQuery = true)
+    	List<PfmsExpenditureProjection> findPfmsBookingsBatch(
+    	        @Param("lastId") Long lastId,
+    	        @Param("batchSize") int batchSize);
 }

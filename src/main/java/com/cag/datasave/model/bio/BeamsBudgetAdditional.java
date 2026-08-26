@@ -1,107 +1,112 @@
 package com.cag.datasave.model.bio;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.Date;
 
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "BEAMS_BUDGET_ADDTIONAL", schema = "DEV_EGOV_DATA")
+@Table(name = "BEAMS_BUDGET_ADDTIONAL_2425", schema = "DEV_EGOV_DATA")
 public class BeamsBudgetAdditional {
 
+	
     @Id
-    @Column(name = "ALLOTTED_ID")
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "ID")
+    private Long id;
+    
+    @Column(name = "allotted_id", length = 50)
     private String allottedId;
 
-    @Column(name = "FINYEAR")
+    @Column(name = "finyear", length = 9)
     private String finyear;
 
-    @Column(name = "SECTION_CODE")
+    @Column(name = "section_code", length = 1)
     private String sectionCode;
 
-    @Column(name = "GRANT_NO")
+    @Column(name = "grant_no", length = 3)
     private String grantNo;
 
-    @Column(name = "MAJORHD_CODE")
+    @Column(name = "majorhd_code", length = 4)
     private String majorhdCode;
 
-    @Column(name = "SUBMAJORHD_CODE")
+    @Column(name = "submajorhd_code", length = 2)
     private String submajorhdCode;
 
-    @Column(name = "MINORHD_CODE")
+    @Column(name = "minorhd_code", length = 3)
     private String minorhdCode;
 
-    @Column(name = "SUBHD_CODE")
+    @Column(name = "subhd_code", length = 2)
     private String subhdCode;
 
-    @Column(name = "DETAILHD_CODE")
+    @Column(name = "detailhd_code", length = 2)
     private String detailhdCode;
 
-    @Column(name = "BUDGET_CAT")
+    @Column(name = "budget_cat", length = 1)
     private String budgetCat;
 
-    @Column(name = "DDO_CODE")
+    @Column(name = "ddo_code", length = 6)
     private String ddoCode;
-
-    @Column(name = "GROUP_ID")
+    
+    @Column(name = "group_id", length = 1)
     private String groupId;
 
-    @Column(name = "BUDGET_TYPE")
+    @Column(name = "budget_type", length = 2)
     private String budgetType;
 
-    @Column(name = "OBJ_CODE")
+    @Column(name = "obj_code", length = 4)
     private String objCode;
 
-    @Column(name = "SUBOBJ_CODE")
+    @Column(name = "subobj_code", length = 4)
     private String subobjCode;
 
-    @Column(name = "SUB_SUBOBJ_CODE")
+    @Column(name = "sub_subobj_code", length = 6)
     private String subSubobjCode;
 
-    @Column(name = "BUDGET_DDO")
+    @Column(name = "budget_ddo")
     private BigDecimal budgetDdo;
 
-    @Column(name = "REMARK_DDO")
+    @Column(name = "remark_ddo", length = 500)
     private String remarkDdo;
 
-    @Column(name = "BUDGET_HO")
+    @Column(name = "budget_ho")
     private BigDecimal budgetHo;
 
-    @Column(name = "REMARK_HO")
+    @Column(name = "remark_ho", length = 500)
     private String remarkHo;
 
-    @Column(name = "AD_BUDGET_I")
+    @Column(name = "ad_budget_I")
     private BigDecimal adBudgetI;
 
-    @Column(name = "REMARK_I")
+    @Column(name = "remark_I", length = 500)
     private String remarkI;
-
-    @Column(name = "AD_BUDGET_A")
+    
+    @Column(name = "ad_budget_A")
     private BigDecimal adBudgetA;
 
-    @Column(name = "REMARK_A")
+    @Column(name = "remark_A", length = 500)
     private String remarkA;
 
-    @Column(name = "AD_BUDGET_F")
+    @Column(name = "ad_budget_F")
     private BigDecimal adBudgetF;
 
-    @Column(name = "REMARK_F")
+    @Column(name = "remark_F", length = 500)
     private String remarkF;
 
-    @Column(name = "FLAG_A")
+    @Column(name = "flag_A")
     private Boolean flagA;
 
-    @Column(name = "FLAG_F")
+    @Column(name = "flag_F")
     private Boolean flagF;
 
-    @Temporal(TemporalType.TIMESTAMP)
-    @Column(name = "SANCTION_DATE")
-    private Date sanctionDate;
+    @Column(name = "sanction_latterno", length = 250)
+    private String sanctionLatterNo;
 
-    @Column(name = "SANCTION_LATTERNO")
-    private String sanctionLatterno;
+    @Column(name = "sanction_date")
+    private LocalDateTime sanctionDate;
 
-    @Column(name = "ALLOCATION_TYPE")
+    @Column(name = "allocation_type", length = 1)
     private String allocationType;
 
 	public String getAllottedId() {
@@ -328,20 +333,20 @@ public class BeamsBudgetAdditional {
 		this.flagF = flagF;
 	}
 
-	public Date getSanctionDate() {
+	public String getSanctionLatterNo() {
+		return sanctionLatterNo;
+	}
+
+	public void setSanctionLatterNo(String sanctionLatterNo) {
+		this.sanctionLatterNo = sanctionLatterNo;
+	}
+
+	public LocalDateTime getSanctionDate() {
 		return sanctionDate;
 	}
 
-	public void setSanctionDate(Date sanctionDate) {
+	public void setSanctionDate(LocalDateTime sanctionDate) {
 		this.sanctionDate = sanctionDate;
-	}
-
-	public String getSanctionLatterno() {
-		return sanctionLatterno;
-	}
-
-	public void setSanctionLatterno(String sanctionLatterno) {
-		this.sanctionLatterno = sanctionLatterno;
 	}
 
 	public String getAllocationType() {
@@ -351,8 +356,6 @@ public class BeamsBudgetAdditional {
 	public void setAllocationType(String allocationType) {
 		this.allocationType = allocationType;
 	}
-
-    // Generate getters and setters
     
     
 }

@@ -6,7 +6,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "Beams_Sanctions_2425",schema="DEV_EGOV_DATA")
+@Table(name = "Beams_Sanctions_2324",schema="DEV_EGOV_DATA")
 public class BeamsSanctions {
 
     @Id
@@ -43,10 +43,10 @@ public class BeamsSanctions {
     @Column(name = "PFMSUniqCode", length = 50)
     private String pfmsUniqCode;
 
-    @Column(name = "SanctionDDOcode", length = 6, nullable = false)
+    @Column(name = "SanctionDDOcode", length = 6)
     private String sanctionDDOCode;
 
-    @Column(name = "FinYear", length = 9, nullable = false)
+    @Column(name = "FinYear", length = 9)
     private String finYear;
 
     @Column(name = "BillNo", length = 50)

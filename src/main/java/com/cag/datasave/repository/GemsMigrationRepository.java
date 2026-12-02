@@ -90,13 +90,13 @@ public interface GemsMigrationRepository extends JpaRepository<BeamsExpBooking, 
     bs.IS_GEM_BILL                AS isGemBill,
     bs.GEM_BILL_REF_NO            AS gemBillRefNo
 
-			FROM DEV_EGOV_DATA.Beams_exp_booking_2324 beb
-			JOIN DEV_EGOV_DATA.Beams_Sanctions_2324 bs
+			FROM DEV_EGOV_DATA.Beams_exp_booking_2627_PROD beb
+			JOIN DEV_EGOV_DATA.Beams_Sanctions_2627_PROD bs
 			ON beb.exp_created_id = bs.BemsEXPID
 			AND (bs.Gems_bill = 'Y') and beb.bookingtype ='B'
 WHERE EXISTS (
     SELECT 1
-    FROM dev_egov_data.pfms_gemsdata_2324 gd
+    FROM dev_egov_data.pfms_gemsdata_2627_PROD gd
     WHERE gd.IbemsId = beb.exp_created_id
 )
 

@@ -3,7 +3,7 @@ package com.cag.datasave.model.bio;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name="AUGTX_WFOSECURITY_2425",schema="AUGMENT_DATA")
+@Table(name="AUGTX_WFOSECURITY_2627_PROD",schema="AUGMENT_DATA")
 public class AugtxWfoSecurity {
     @Id
     @Column(name = "WFOID")

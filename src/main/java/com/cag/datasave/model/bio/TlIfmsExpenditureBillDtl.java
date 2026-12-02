@@ -6,7 +6,7 @@ import java.util.Date;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "TL_IFMS_EXPENDITURE_BILL_DTL_2425", schema = "DEV_EGOV_DATA")
+@Table(name = "TL_IFMS_EXPENDITURE_BILL_DTL_2627_011226", schema = "DEV_EGOV_DATA")
 public class TlIfmsExpenditureBillDtl {
 	  
         @Id
@@ -203,6 +203,9 @@ public class TlIfmsExpenditureBillDtl {
 
 	    @Column(name = "PFMS_STATUS")
 	    private String pfmsStatus;
+	    
+	    @Column(name = "BEAMS_ID", length = 100)
+	    private Integer beamsId;
 
 		public Long getExpenditureId() {
 			return expenditureId;
@@ -706,6 +709,22 @@ public class TlIfmsExpenditureBillDtl {
 
 		public void setPfmsStatus(String pfmsStatus) {
 			this.pfmsStatus = pfmsStatus;
+		}
+
+		public Long getId() {
+			return id;
+		}
+
+		public void setId(Long id) {
+			this.id = id;
+		}
+
+		public Integer getBeamsId() {
+			return beamsId;
+		}
+
+		public void setBeamsId(Integer beamsId) {
+			this.beamsId = beamsId;
 		}
 	    
 		

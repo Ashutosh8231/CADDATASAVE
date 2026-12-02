@@ -7,7 +7,7 @@ import java.util.Date;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "BEAMS_BUDGET_ADDTIONAL_2425", schema = "DEV_EGOV_DATA")
+@Table(name = "BEAMS_BUDGET_ADDTIONAL_2627_PROD", schema = "DEV_EGOV_DATA")
 public class BeamsBudgetAdditional {
 
 	

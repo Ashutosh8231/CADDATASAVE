@@ -5,7 +5,7 @@ import java.math.BigDecimal;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "TL_IFMS_EXPENDITURE_DEDUCTION_2324", schema = "DEV_EGOV_DATA")
+@Table(name = "TL_IFMS_EXPENDITURE_DEDUCTION_2627", schema = "DEV_EGOV_DATA")
 public class TlIfmsExpenditureDeduction {
 
     @Id

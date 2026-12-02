@@ -86,6 +86,7 @@
     <artifactId>easyexcel</artifactId>
     <version>3.3.4</version>
 </dependency>
+		
 	</dependencies>
 
 	<build>

@@ -6,7 +6,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "Beams_Sanctions_2324",schema="DEV_EGOV_DATA")
+@Table(name = "Beams_Sanctions_2627_PROD",schema="DEV_EGOV_DATA")
 public class BeamsSanctions {
 
     @Id

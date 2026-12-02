@@ -1,5 +1,6 @@
 package com.cag.datasave.controller;
 
+import java.io.File;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
@@ -801,11 +802,27 @@ public ResponseEntity<String> saveAndParseTheData1(@RequestBody JsonNode json) {
     
     @PostMapping("/migrate-ifms-data")
     public ResponseEntity<String> migrateBudgetData() {
+    	//migrateBranchBudgetData126272526
 
         try {
-
-            employeeProfileService.migrateBranchBudgetData1();
-
+        	// migrateBudgetData1
+        	//migrateBranchBudgetData126272526
+        	
+        	//migrateAdditionalFundRequestFromBeamsAsync
+        	
+        	
+        	//migratePfmsExpenditureData2   -> EXPENDITURE
+         	//migrateNonPfmsExpenditureESIBILL2     -> EISBILL
+        	//migrateNonPfmsExpenditureData1        -> NONPFMS
+        	//migrateGemsData                       -> GEMS
+        	//migrateNonPfmsExpenditureRefundInitiation    -> RefundInitiation
+        	//migrateBeamsExpRefundsData    -> REFUNDCHALLAN
+        	//migrateBudgetAllocationWorkflow1
+        	//migrateBeneficiaryPaymentToBillBooking
+        	
+        	//migrateNonPfmsExpenditureData5   ->>>>> Data Migration by joing exp_note and beams_exp_booking
+            employeeProfileService.migrateNonPfmsExpenditureESIBILL2();
+ 
             return ResponseEntity.ok(
                     "Budget data migrated successfully.");
 
@@ -817,12 +834,31 @@ public ResponseEntity<String> saveAndParseTheData1(@RequestBody JsonNode json) {
                             + e.getMessage());
         }
     }
+    @PostMapping(
+    	    value = "/migrate-fund-request-detail-from-branch",
+    	    consumes = MediaType.MULTIPART_FORM_DATA_VALUE
+    	)
+    	public ResponseEntity<?> migrateFundRequestDetailFromBranch(
+    	        @RequestParam("excel") MultipartFile excel) throws IOException {
+    	System.out.println("Controller called");
+    	    if (excel.isEmpty()) {
+    	        return ResponseEntity.badRequest().body("Excel file is empty");
+    	    }
+
+    	    File file = File.createTempFile("fund-request-", ".xlsx");
+    	    excel.transferTo(file);
+
+    	    File result = employeeProfileService
+    	            .migrateFundRequestDetailFromBranch1(file);
+
+    	    return ResponseEntity.ok(result.getAbsolutePath());
+    	}
     
     @PostMapping("/update-dob-excel")
     public ResponseEntity<String> updateDobExcel(
-            @RequestParam("file") MultipartFile file) {
+            @RequestParam("file") MultipartFile file) throws Exception {
 
-    	employeeProfileService.uploadEmployeeDataExcel3300(file);
+    	employeeProfileService.migrateBeamsExpRefunds(file);
 
         return ResponseEntity.ok(
                 "DOB update completed successfully");
@@ -928,7 +964,7 @@ public ResponseEntity<String> saveAndParseTheData1(@RequestBody JsonNode json) {
 
         try {
 
-            employeeProfileService.migrateBudgetAllocationWorkflow();
+            employeeProfileService.migrateBudgetGrantWorkflow();
 
             return ResponseEntity.ok(
                     "Budget data migrated successfully.");
@@ -956,8 +992,11 @@ public ResponseEntity<String> saveAndParseTheData1(@RequestBody JsonNode json) {
     public ResponseEntity<String> migrateBranchBudgetData() {
 
         try {
-
-            employeeProfileService.migrateBranchBudgetData();
+//migrateBudgetSurrenderFromBeams
+        	//migrateBudgetSurrenderFromBranch
+//        	migrateBudgetSurrenderDetailFromBeams
+        	//migrateBudgetSurrenderDetailFromBranch
+            employeeProfileService.migratePfmsExpenditureData2();
 
             return ResponseEntity.ok(
                     "Budget Branch data migrated successfully.");
@@ -992,11 +1031,11 @@ public ResponseEntity<String> saveAndParseTheData1(@RequestBody JsonNode json) {
 
         try {
 
-            employeeProfileService.migrateBudgetData1();
+            employeeProfileService.migrateFundRequestDetailFromBranch();
 
             return ResponseEntity.ok(
                     "MON-PFMS data migrated successfully.");
-
+ 
         } catch (Exception e) {
 
             return ResponseEntity
@@ -1105,12 +1144,17 @@ public ResponseEntity<String> saveAndParseTheData1(@RequestBody JsonNode json) {
                             + e.getMessage());
         }
     }
+ 	//migrateAdditionalFundRequestFromBeams
+    //migrateAdditionalFundRequestFromBranch
+	//migrateFundRequestDetailFromBeams
+	//migrateFundRequestDetailFromBranch
+	
     
     @PostMapping("/upload-beams-deduction")
     public ResponseEntity<String> uploadBeamsDeduction(@RequestParam("file") MultipartFile file) {
 
         try {
-            employeeProfileService.saveBranchBudgetAllocationFromExcel(file);
+            employeeProfileService.migrateBeamsExpRefunds(file);
             return ResponseEntity.ok("CSV Uploaded Successfully");
         } catch (Exception e) {
             e.printStackTrace();
@@ -1141,13 +1185,25 @@ public ResponseEntity<String> saveAndParseTheData1(@RequestBody JsonNode json) {
             return ResponseEntity.badRequest().body(e.getMessage());
         }
     }
+
     
+ 	//migrateAdditionalFundRequestFromBeams
+    //migrateAdditionalFundRequestFromBranch
+	//migrateFundRequestDetailFromBeams
+	//migrateFundRequestDetailFromBranch
+	
+	
+	//migrateFundWithdrawalFromBeams
+	//migrateFundWithdrawalFromBranch
+	//migrateFundWithdrawalDetailFromBranch
+	//migrateFundWithdrawalDetailFromBeams
+	
     @PostMapping("/migrate-pfms-data")
     public ResponseEntity<String> migratePFMSData() {
 
         try {
-
-            employeeProfileService.migrateBeamsExpRefundsData();
+        	//migrateNonPfmsExpenditureESIBILL1
+            employeeProfileService.migrateFundWithdrawalDetailFromBranch();
 
             return ResponseEntity.ok(
                     "PFMS data migrated successfully.");
@@ -1165,7 +1221,7 @@ public ResponseEntity<String> saveAndParseTheData1(@RequestBody JsonNode json) {
     public ResponseEntity<String> uploadBeamsPfmsEsiData(@RequestParam("file") MultipartFile file) {
 
         try {
-        	employeeProfileService.migratePfmsEisData(file);
+        	employeeProfileService.migrateBeamsExpRefunds(file);
             return ResponseEntity.ok("Migration Completed Successfully");
         } catch (Exception e) {
             e.printStackTrace();
@@ -1210,5 +1266,11 @@ public ResponseEntity<String> saveAndParseTheData1(@RequestBody JsonNode json) {
             e.printStackTrace();
             return ResponseEntity.badRequest().body(e.getMessage());
         }
+    }
+    
+    @PostMapping("/backfill")
+    public ResponseEntity<Map<String, String>> backfill() {
+    	employeeProfileService.migrateAllocationActivityLog();
+        return ResponseEntity.ok(Map.of("status", "Activity log migration completed. See logs for details."));
     }
 }

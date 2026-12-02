@@ -6,10 +6,11 @@ import java.util.Date;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "AUGTX_WFOACTIVITYLOG_2425", schema = "AUGMENT_DATA")
+@Table(name = "AUGTX_WFOACTIVITYLOG_2627_PROD", schema = "AUGMENT_DATA")
 public class AugtxWfoActivityLog {
-
     @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
     @Column(name = "WFOID")
     private String wfoId;
 

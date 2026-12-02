@@ -21,4 +21,6 @@ public interface AugumentOURepository extends JpaRepository<AugumentOU, String>{
 		       """)
 		Optional<AugumentOU> findByOuName(
 		        @Param("ouName") String ouName);
+	
+	
 }

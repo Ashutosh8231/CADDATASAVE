@@ -6,7 +6,7 @@ import java.util.Date;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "Branch_budget_allocation_2425", schema = "DEV_EGOV_DATA")
+@Table(name = "Branch_budget_allocation_2627_PROD", schema = "DEV_EGOV_DATA")
 public class BeamsBranchBudgetAllocation {
 
     @Id

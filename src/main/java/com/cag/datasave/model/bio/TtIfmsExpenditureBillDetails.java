@@ -7,7 +7,7 @@ import jakarta.persistence.*;
 
 
 @Entity
-@Table(name = "TT_IFMS_EXPENDITURE_BILL_DETAILS_2425", schema = "DEV_EGOV_DATA")
+@Table(name = "TT_IFMS_EXPENDITURE_BILL_DETAILS_2627_011226", schema = "DEV_EGOV_DATA")
 public class TtIfmsExpenditureBillDetails {
     @Id
     @Column(name = "WFOID", nullable = false, length = 50)
@@ -77,8 +77,6 @@ public class TtIfmsExpenditureBillDetails {
     @Column(name = "CREATED_ID", length = 100)
     private Integer createdId;
     
-    
-
 	public Integer getCreatedId() {
 		return createdId;
 	}
@@ -254,5 +252,6 @@ public class TtIfmsExpenditureBillDetails {
 	public void setEmpId(String empId) {
 		this.empId = empId;
 	}
+
     
 }

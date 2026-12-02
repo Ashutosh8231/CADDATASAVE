@@ -15,10 +15,11 @@ public interface IFMSBudgetAllocationRepository extends JpaRepository<IFMSBudget
     Long getNextBudgetAllocationSequence();
     
     List<IFMSBudgetAllocation> findByAlloOuIdParentIsNull();
-    
+    List<IFMSBudgetAllocation> findByAlloFinIdAndAlloOuIdParentIsNull(Long alloFinId);
     List<IFMSBudgetAllocation> findByAlloOuIdParentIsNotNull();
     
     
     List<IFMSBudgetAllocation> findByAlloOuIdParentIn(Collection<String> parentDdoCodes);
+    List<IFMSBudgetAllocation> findByAlloDdoNameIn(Collection<String> parentDdoCodes);
 
 }

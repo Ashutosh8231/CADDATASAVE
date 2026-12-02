@@ -3,7 +3,7 @@ package com.cag.datasave.model.bio;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "TOUR_TEMP_WORKFLOW_2", schema = "DEV_EGOV_DATA")
+@Table(name = "TOUR_TEMP_WORKFLOW_3", schema = "DEV_EGOV_DATA")
 public class TourTempWorkflow {
 
     @Id
@@ -40,6 +40,9 @@ public class TourTempWorkflow {
 
     @Column(name = "EMPLOYEE_EMAIL")
     private String employeeEmail;
+    
+	@Column(name="PROPOSAL_TYPE")
+	private String proposalType;
 
 	public Long getId() {
 		return id;
@@ -129,6 +132,15 @@ public class TourTempWorkflow {
 		this.employeeEmail = employeeEmail;
 	}
 
+	public String getProposalType() {
+		return proposalType;
+	}
+
+	public void setProposalType(String proposalType) {
+		this.proposalType = proposalType;
+	}
+
+	
     // getters setters
     
 }

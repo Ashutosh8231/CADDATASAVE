@@ -6,7 +6,7 @@ import java.time.LocalDateTime;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "Branch_budget_additional_2425", schema = "DEV_EGOV_DATA")
+@Table(name = "Branch_budget_additional_2627_PROD", schema = "DEV_EGOV_DATA")
 public class BranchBudgetAdditional {
 
     @Id

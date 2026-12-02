@@ -17,11 +17,11 @@ public interface BeamsDeductionsRepository extends JpaRepository<BeamsDeductions
 
     List<BeamsDeductions> findByBemsEXPIDIn(List<Integer> bemsEXPIDs);
 
-    @Query(value = "SELECT bd.* FROM DEV_EGOV_DATA.BEAMS_DEDUCTIONS_2324 bd WHERE bd.PFMSUNIQCODE = :pfmsUniqCode AND bd.BEMSEXPID = :bemsExpId", nativeQuery = true)
+    @Query(value = "SELECT bd.* FROM DEV_EGOV_DATA.BEAMS_DEDUCTIONS_2627 bd WHERE bd.PFMSUNIQCODE = :pfmsUniqCode AND bd.BEMSEXPID = :bemsExpId", nativeQuery = true)
     List<BeamsDeductions> findByPfmsUniqcodeAndBemsExpId(@Param("pfmsUniqCode") String pfmsUniqCode, @Param("bemsExpId") Integer bemsExpId);
 
     // NEW: batch-fetch all deductions matching a set of PFMS unique codes in one query
-    @Query(value = "SELECT bd.* FROM DEV_EGOV_DATA.BEAMS_DEDUCTIONS_2324 bd WHERE bd.PFMSUNIQCODE IN :pfmsUniqCodes", nativeQuery = true)
+    @Query(value = "SELECT bd.* FROM DEV_EGOV_DATA.BEAMS_DEDUCTIONS_2627 bd WHERE bd.PFMSUNIQCODE IN :pfmsUniqCodes", nativeQuery = true)
     List<BeamsDeductions> findByPfmsUniqcodeIn(@Param("pfmsUniqCodes") Collection<String> pfmsUniqCodes);
 
 }
